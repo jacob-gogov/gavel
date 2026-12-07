@@ -80,6 +80,7 @@ export const DEFAULT_SETTINGS: AppearanceSettings = {
 export const FONT_FAMILIES = [
   { name: 'JetBrains Mono', value: '"JetBrains Mono", monospace' },
   { name: 'IBM Plex Mono', value: '"IBM Plex Mono", monospace' },
+  { name: 'Maple Mono', value: '"Maple Mono", monospace' },
   { name: 'Ubuntu Mono', value: '"Ubuntu Mono", monospace' },
   { name: 'Browser default', value: 'monospace' },
 ];

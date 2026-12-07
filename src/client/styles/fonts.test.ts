@@ -17,7 +17,7 @@ const fontPackages = [
 
 describe('bundled fonts', () => {
   it('finds each bundled Fontsource package', () => {
-    expect(fontPackages).toEqual(['ibm-plex-mono', 'jetbrains-mono', 'ubuntu-mono']);
+    expect(fontPackages).toEqual(['ibm-plex-mono', 'jetbrains-mono', 'maple-mono', 'ubuntu-mono']);
   });
 
   // The OFL and the Ubuntu Font Licence require every copy of the fonts to

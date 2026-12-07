@@ -152,7 +152,13 @@ describe('SettingsModal', () => {
       { wrapper },
     );
 
-    for (const name of ['JetBrains Mono', 'IBM Plex Mono', 'Ubuntu Mono', 'Browser default']) {
+    for (const name of [
+      'JetBrains Mono',
+      'IBM Plex Mono',
+      'Maple Mono',
+      'Ubuntu Mono',
+      'Browser default',
+    ]) {
       expect(screen.getByRole('option', { name })).toBeInTheDocument();
     }
     for (const name of ['System Font', 'Menlo', 'SF Mono', 'Fira Code']) {
