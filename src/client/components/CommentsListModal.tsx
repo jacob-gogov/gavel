@@ -54,7 +54,7 @@ interface CommentsListModalProps {
   // Shows the Unsent drafts section when given.
   unsentDrafts?: Pick<
     ComponentProps<typeof UnsentDrafts>,
-    'diffFilePaths' | 'onAddComment' | 'onNavigateToLine' | 'codeFor'
+    'diffFilePaths' | 'onAddComment' | 'onAddFileComment' | 'onNavigateToLine' | 'codeFor'
   >;
   comments: CommentThread[];
   onToggleThreadResolved: (threadId: string) => void;

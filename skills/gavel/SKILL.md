@@ -186,7 +186,9 @@ that launched the server.
 
 Anchor each comment to every line it discusses: `"line":36` for one line, or
 `{"start":36,"end":39}` for a block, with side `new` for target lines or `old` for
-deletions. gavel draws the thread under the block's last line, so a comment on a
+deletions. Omit `position` for a comment about a whole file, such as why it
+exists or how to read it; gavel shows it under the file's header. gavel draws a line
+thread under the block's last line, so a comment on a
 heading and the text below it must span both, or its reply box sits above that text.
 In a named review, anchor inside one hunk, numbered as its patch numbers them; gavel
 refuses the whole import otherwise and lists that file's hunk ranges. Give a

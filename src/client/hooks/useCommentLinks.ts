@@ -10,7 +10,7 @@ import type { LineDraftAnchor } from './useCommentDrafts';
 
 /** The line a jump to a line thread lands on. */
 export function threadLineAnchor(
-  thread: Extract<CommentThread, { file: string }>,
+  thread: Extract<CommentThread, { line: unknown }>,
 ): LineDraftAnchor {
   return {
     kind: 'line',
@@ -37,6 +37,8 @@ interface UseCommentLinksOptions {
   // alone can leave the comment below it off screen.
   jumpToThread: (anchor: LineDraftAnchor, threadId: string) => void;
   openFile: (filePath: string) => void;
+  // Opens a file thread's file and brings its card, under the file header, into view.
+  jumpToFileThread: (filePath: string, threadId: string) => void;
   focusInConversation: (threadId: string) => void;
 }
 
@@ -83,12 +85,17 @@ export function useCommentLinks(options: UseCommentLinksOptions) {
       jumpToLine,
       jumpToThread,
       openFile,
+      jumpToFileThread,
       focusInConversation,
     } = latest.current;
     if (place.kind === 'thread') {
       const thread = threads.find((candidate) => candidate.id === place.threadId);
       if (!thread) return { notice: `No comment "${place.threadId}" in this review.` };
       if (thread.scope === 'review') return { run: () => focusInConversation(thread.id) };
+      if (thread.scope === 'file')
+        return filePaths.includes(thread.file)
+          ? { run: () => jumpToFileThread(thread.file, thread.id) }
+          : { run: () => focusInConversation(thread.id) };
       const anchor = threadLineAnchor(thread);
       // An outdated thread's line may be gone from the diff; Conversation still shows it.
       if (!canShowLine(anchor)) return { run: () => focusInConversation(thread.id) };

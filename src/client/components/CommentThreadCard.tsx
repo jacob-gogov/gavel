@@ -466,9 +466,10 @@ export function CommentThreadCard({
     }
   };
   const replyDraft = useCommentDraft({ kind: 'reply', threadId: thread.id });
-  const lineLabel = Array.isArray(thread.line)
-    ? `${thread.line[0]}-${thread.line[1]}`
-    : thread.line;
+  const lineLabel =
+    thread.scope === 'file'
+      ? ' (file)'
+      : `:${Array.isArray(thread.line) ? `${thread.line[0]}-${thread.line[1]}` : thread.line}`;
 
   const toggleCollapsed = (e: React.MouseEvent) => {
     e.stopPropagation();
@@ -569,7 +570,8 @@ export function CommentThreadCard({
               'Review conversation'
             ) : (
               <>
-                {renderBidiText(thread.file)}:{lineLabel}
+                {renderBidiText(thread.file)}
+                {lineLabel}
               </>
             )}
           </span>
@@ -613,7 +615,7 @@ export function CommentThreadCard({
                   onReadUnread();
                 }}
                 className="inline-flex items-center justify-center rounded p-1.5 hover:bg-github-bg-primary"
-                aria-label={`Jump to ${unreadCount} unread agent message${unreadCount === 1 ? '' : 's'} in ${thread.scope === 'review' ? 'review conversation' : `${thread.file}:${lineLabel}`}`}
+                aria-label={`Jump to ${unreadCount} unread agent message${unreadCount === 1 ? '' : 's'} in ${thread.scope === 'review' ? 'review conversation' : `${thread.file}${lineLabel}`}`}
                 title="Jump to the first unread reply"
               >
                 <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-blue-500" />

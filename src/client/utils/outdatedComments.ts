@@ -44,6 +44,8 @@ export function isThreadOutdated(
       thread.capture.patchDigest !== capture.patchDigest)
   )
     return true;
+  // A file thread holds while the diff still changes its file.
+  if (thread.scope === 'file') return !index;
   const snapshot = thread.codeSnapshot?.content;
   if (snapshot === undefined) return false;
 

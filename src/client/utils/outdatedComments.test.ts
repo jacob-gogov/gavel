@@ -5,7 +5,7 @@ import type { DiffCommentThread, DiffFile, DiffLine } from '../../types/diff';
 import { buildFileLineIndex, isThreadOutdated } from './outdatedComments';
 
 const buildThread = (
-  overrides: Partial<Extract<DiffCommentThread, { filePath: string }>> = {},
+  overrides: Partial<Extract<DiffCommentThread, { position: unknown }>> = {},
 ): DiffCommentThread => ({
   id: 'thread-1',
   filePath: 'src/app.ts',
@@ -74,6 +74,24 @@ describe('isThreadOutdated', () => {
       capture: { version: 1, patchDigest: 'first' },
     };
     expect(isThreadOutdated(thread, undefined, { version: 2, patchDigest: 'second' })).toBe(false);
+  });
+
+  it('keeps a file thread current while the diff changes its file', () => {
+    const inline = buildThread();
+    const thread: DiffCommentThread = {
+      id: inline.id,
+      scope: 'file',
+      filePath: 'src/app.ts',
+      createdAt: inline.createdAt,
+      updatedAt: inline.updatedAt,
+      messages: inline.messages,
+      capture: { version: 1, patchDigest: 'first' },
+    };
+    const index = buildFileLineIndex(buildFile([newLine(3, 'other')]));
+    const first = { version: 1, patchDigest: 'first' };
+    expect(isThreadOutdated(thread, index, first)).toBe(false);
+    expect(isThreadOutdated(thread, undefined, first)).toBe(true);
+    expect(isThreadOutdated(thread, index, { version: 2, patchDigest: 'second' })).toBe(true);
   });
 
   it('returns false when the current line content matches the snapshot', () => {

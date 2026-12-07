@@ -11,6 +11,7 @@ import {
   Files,
   FileX,
   FoldVertical,
+  MessageSquarePlus,
   Square,
   UnfoldVertical,
 } from 'lucide-react';
@@ -49,6 +50,8 @@ interface DiffViewerHeaderProps {
   onToggleReviewed: (path: string) => void;
   /** Opens the file in the configured editor; absent when there is no editor or file. */
   onOpenInEditor?: () => void;
+  /** Opens the comment form for the whole file; absent when the file takes no comments. */
+  onCommentOnFile?: () => void;
   /** The repository's absolute root, for copying the full path; absent for a piped diff. */
   repositoryPath?: string;
 }
@@ -94,6 +97,7 @@ export const DiffViewerHeader = ({
   onToggleAllCollapsed,
   onToggleReviewed,
   onOpenInEditor,
+  onCommentOnFile,
   repositoryPath,
 }: DiffViewerHeaderProps) => {
   const { status: copyStatus, copy } = useCopy();
@@ -178,6 +182,16 @@ export const DiffViewerHeader = ({
                 aria-label="Open file in editor"
               >
                 <ExternalLink size={14} />
+              </button>
+            )}
+            {onCommentOnFile && (
+              <button
+                className={`${HIT_SLOP} shrink-0 bg-transparent border-none cursor-pointer px-1.5 py-1 rounded text-sm transition-all hover:bg-github-bg-tertiary text-github-text-secondary hover:text-github-text-primary`}
+                onClick={onCommentOnFile}
+                title="Comment on the whole file"
+                aria-label="Comment on file"
+              >
+                <MessageSquarePlus size={14} />
               </button>
             )}
           </div>

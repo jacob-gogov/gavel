@@ -121,10 +121,17 @@ gavel --comment '{"type":"thread","filePath":"src/example.ts","position":{"side"
 
 `--comment` takes a JSON object or array and can be repeated. A `thread` starts a
 thread at its diff position; a `reply` answers the latest thread at that position.
+Omit `position` to comment on the whole file: the thread shows under the file's
+header, and the agent reads its location as `<path> (whole file)`. A `reply`
+without `position` answers the latest whole-file thread of that file.
 A comment that already exists is skipped. `gavel schema import` describes the JSON.
 
-In a named review, each `thread` must lie inside one hunk of its file on the side it
-names, numbered as the review's patch numbers them. Otherwise gavel adds none of the
+```bash
+gavel --comment '{"type":"thread","filePath":"src/example.ts","body":"This file now owns the retry policy."}'
+```
+
+In a named review, a whole-file `thread` must name a file of the review, and each
+line `thread` must lie inside one hunk of its file on the side it names, numbered as the review's patch numbers them. Otherwise gavel adds none of the
 comments: `--comment` exits with an error before the server starts, and `gavel comment
 add` exits with an error. The error lists each refused comment with that file's hunk
 ranges on that side.

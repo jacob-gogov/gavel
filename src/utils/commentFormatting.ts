@@ -169,7 +169,9 @@ export function formatCommentThreadPrompt(
       location:
         thread.scope === 'review'
           ? 'Review conversation'
-          : formatCommentLocation(thread.file, thread.line, thread.side),
+          : thread.scope === 'file'
+            ? `${thread.file} (whole file)`
+            : formatCommentLocation(thread.file, thread.line, thread.side),
       status: thread.resolution?.resolved ? 'resolved' : undefined,
     }),
     ...formatWrongWindowCheck(context),

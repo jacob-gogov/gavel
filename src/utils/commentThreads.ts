@@ -12,6 +12,7 @@ export function toCommentThread(thread: DiffCommentThread): CommentThread {
     isQuestion: thread.isQuestion,
   };
   if (thread.scope === 'review') return { ...common, scope: 'review' };
+  if (thread.scope === 'file') return { ...common, scope: 'file', file: thread.filePath };
   return {
     ...common,
     file: thread.filePath,

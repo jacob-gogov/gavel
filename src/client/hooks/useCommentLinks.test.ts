@@ -32,6 +32,7 @@ function setup(overrides: { threads?: CommentThread[]; jumps?: boolean } = {}) {
     jumpToLine: vi.fn(),
     jumpToThread: vi.fn(),
     openFile: vi.fn<(filePath: string) => void>(),
+    jumpToFileThread: vi.fn<(filePath: string, threadId: string) => void>(),
     focusInConversation: vi.fn<(threadId: string) => void>(),
   };
   const props = {
@@ -76,6 +77,20 @@ describe('useCommentLinks', () => {
     act(() => result.current.follow('#thread=t1'));
     expect(calls.focusInConversation.mock.calls).toEqual([['general'], ['t1']]);
     expect(result.current.notice).toBeNull();
+  });
+
+  it('opens a file thread at its file, or in Conversation when the diff lacks the file', () => {
+    const { result, calls } = setup({
+      threads: [
+        thread('whole', { scope: 'file', line: undefined, side: undefined }),
+        thread('gone', { scope: 'file', file: 'src/gone.ts', line: undefined, side: undefined }),
+      ],
+    });
+    act(() => result.current.follow('#thread=whole'));
+    act(() => result.current.follow('#thread=gone'));
+    expect(calls.jumpToFileThread).toHaveBeenCalledWith('src/a.ts', 'whole');
+    expect(calls.focusInConversation.mock.calls).toEqual([['gone']]);
+    expect(calls.jumpToThread).not.toHaveBeenCalled();
   });
 
   it('opens a file, or jumps to a line in it', () => {

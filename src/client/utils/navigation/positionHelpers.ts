@@ -58,7 +58,7 @@ export function findCommentPosition(
   commentThread: CommentThread,
   files: DiffFile[],
 ): CursorPosition | null {
-  if (commentThread.scope === 'review') return null;
+  if (commentThread.scope === 'review' || commentThread.scope === 'file') return null;
   const fileIndex = files.findIndex((f) => f.path === commentThread.file);
   if (fileIndex === -1) return null;
 

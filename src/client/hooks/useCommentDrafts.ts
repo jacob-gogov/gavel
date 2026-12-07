@@ -15,10 +15,12 @@ import type { DiffSide, LineNumber } from '../../types/diff';
 
 export type DraftAnchor =
   | { kind: 'line'; filePath: string; side: DiffSide; lineNumber: LineNumber }
+  | { kind: 'file'; filePath: string }
   | { kind: 'reply'; threadId: string }
   | { kind: 'edit'; threadId: string; messageId: string };
 
 export type LineDraftAnchor = Extract<DraftAnchor, { kind: 'line' }>;
+export type FileDraftAnchor = Extract<DraftAnchor, { kind: 'file' }>;
 
 interface CommentDraft<A extends DraftAnchor = DraftAnchor> {
   anchor: A;
@@ -43,6 +45,8 @@ export function draftKey(anchor: DraftAnchor): string {
   switch (anchor.kind) {
     case 'line':
       return JSON.stringify([anchor.kind, anchor.filePath, anchor.side, anchor.lineNumber]);
+    case 'file':
+      return JSON.stringify([anchor.kind, anchor.filePath]);
     case 'reply':
       return JSON.stringify([anchor.kind, anchor.threadId]);
     case 'edit':
@@ -214,11 +218,14 @@ export function useCommentDraft<A extends DraftAnchor>(
 function anchorFromKey(key: string): DraftAnchor {
   const parts = JSON.parse(key) as
     | ['line', string, DiffSide, LineNumber]
+    | ['file', string]
     | ['reply', string]
     | ['edit', string, string];
   switch (parts[0]) {
     case 'line':
       return { kind: 'line', filePath: parts[1], side: parts[2], lineNumber: parts[3] };
+    case 'file':
+      return { kind: 'file', filePath: parts[1] };
     case 'reply':
       return { kind: 'reply', threadId: parts[1] };
     case 'edit':
@@ -247,6 +254,11 @@ export const useLineDraftAnchors = (filePath: string) =>
     (anchor) => anchor.kind === 'line' && anchor.filePath === filePath,
   ) as LineDraftAnchor[];
 
+export const useFileDraftAnchors = (filePath: string) =>
+  useDraftAnchorsWhere(
+    (anchor) => anchor.kind === 'file' && anchor.filePath === filePath,
+  ) as FileDraftAnchor[];
+
 // How many unsent drafts a review holds. It takes the scope directly, for the
 // page header, which renders outside CommentDraftScope.
 export function useDraftCount(scope: string): number {
@@ -259,7 +271,8 @@ export function useThreadHadDraftOnMount(threadId: string): boolean {
   const scope = useContext(CommentDraftScope);
   const [had] = useState(() =>
     Object.values(readDrafts(scope)).some(
-      ({ anchor }) => anchor.kind !== 'line' && anchor.threadId === threadId,
+      ({ anchor }) =>
+        (anchor.kind === 'reply' || anchor.kind === 'edit') && anchor.threadId === threadId,
     ),
   );
   return had;
@@ -274,7 +287,10 @@ export function filesWithDrafts(
 ): string[] {
   const files = new Set<string>();
   for (const { anchor } of Object.values(readDrafts(scope))) {
-    const file = anchor.kind === 'line' ? anchor.filePath : fileOfThread(anchor.threadId);
+    const file =
+      anchor.kind === 'line' || anchor.kind === 'file'
+        ? anchor.filePath
+        : fileOfThread(anchor.threadId);
     if (file !== undefined) files.add(file);
   }
   return [...files];

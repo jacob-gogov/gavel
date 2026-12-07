@@ -139,7 +139,7 @@ function normalizeCommentImportEntry(value: unknown): CommentImport {
     type: value.type,
     id: normalizeOptionalString(value.id, 'id'),
     filePath: value.filePath,
-    position: normalizePosition(value.position),
+    position: value.position === undefined ? undefined : normalizePosition(value.position),
     body: normalizeRequiredBody(value.body),
     author: normalizeOptionalString(value.author, 'author'),
     createdAt,
@@ -229,10 +229,7 @@ function rootThreadMatchesImport(
     return true;
   }
 
-  if (
-    thread.filePath !== commentImport.filePath ||
-    !positionsMatch(thread.position, commentImport.position)
-  ) {
+  if (!importTargetsThread(commentImport, thread)) {
     return false;
   }
 
@@ -242,6 +239,21 @@ function rootThreadMatchesImport(
   }
 
   return messageMatchesImport(rootMessage, commentImport, true);
+}
+
+/** Whether the import names the thread's place: its file, and its lines or the whole file. */
+function importTargetsThread(commentImport: CommentImport, thread: DiffCommentThread): boolean {
+  if (thread.scope === 'review' || thread.filePath !== commentImport.filePath) return false;
+  if (thread.scope === 'file') return commentImport.position === undefined;
+  return (
+    commentImport.position !== undefined && positionsMatch(thread.position, commentImport.position)
+  );
+}
+
+function describeImportPlace(commentImport: CommentImport): string {
+  return commentImport.position === undefined
+    ? `${commentImport.filePath} (whole file)`
+    : `${commentImport.filePath}:${getPositionKey(commentImport.position)}`;
 }
 
 function toThreadTimestamp(
@@ -264,6 +276,25 @@ function sortByNewestThread(left: DiffCommentThread, right: DiffCommentThread): 
 function createImportedThread(commentImport: ThreadCommentImport, now: string): DiffCommentThread {
   const { createdAt, updatedAt } = toThreadTimestamp(commentImport, now);
   const threadId = commentImport.id ?? createId();
+  const messages: DiffCommentMessage[] = [
+    {
+      id: commentImport.id ?? threadId,
+      body: commentImport.body,
+      author: commentImport.author,
+      origin: 'agent',
+      createdAt,
+      updatedAt,
+    },
+  ];
+  if (commentImport.position === undefined)
+    return {
+      id: threadId,
+      scope: 'file',
+      filePath: commentImport.filePath,
+      createdAt,
+      updatedAt,
+      messages,
+    };
 
   return {
     id: threadId,
@@ -272,16 +303,7 @@ function createImportedThread(commentImport: ThreadCommentImport, now: string): 
     updatedAt,
     position: commentImport.position,
     codeSnapshot: commentImport.codeSnapshot,
-    messages: [
-      {
-        id: commentImport.id ?? threadId,
-        body: commentImport.body,
-        author: commentImport.author,
-        origin: 'agent',
-        createdAt,
-        updatedAt,
-      },
-    ],
+    messages,
   };
 }
 
@@ -343,7 +365,7 @@ function cloneMessage(message: DiffCommentMessage): DiffCommentMessage {
 }
 
 function cloneThread(thread: DiffCommentThread): DiffCommentThread {
-  if (thread.scope === 'review')
+  if (thread.scope === 'review' || thread.scope === 'file')
     return {
       ...thread,
       capture: thread.capture ? { ...thread.capture } : undefined,
@@ -381,7 +403,8 @@ function threadsMatch(left: DiffCommentThread, right: DiffCommentThread): boolea
     return true;
   }
 
-  if (left.scope === 'review' || right.scope === 'review') return false;
+  if (left.scope === 'review' || left.scope === 'file') return false;
+  if (right.scope === 'review' || right.scope === 'file') return false;
   if (left.filePath !== right.filePath || !positionsMatch(left.position, right.position)) {
     return false;
   }
@@ -508,7 +531,7 @@ export function serializeCommentImports(commentImports: CommentImport[]): string
       type: commentImport.type,
       id: commentImport.id,
       filePath: commentImport.filePath,
-      position: {
+      position: commentImport.position && {
         side: commentImport.position.side,
         line: serializeLineRange(commentImport.position.line),
       },
@@ -539,11 +562,13 @@ export function commentsOutsideHunks(
   const refusals = commentImports.flatMap((commentImport) => {
     if (commentImport.type !== 'thread') return [];
     const { filePath, position } = commentImport;
+    // A type change, such as a file turned into a symlink, captures two records for one path.
+    const records = files.filter((entry) => entry.path === filePath);
+    if (position === undefined)
+      return records.length === 0 ? [`${filePath} (whole file): the review has no such file`] : [];
     const { side, line } = position;
     const [start, end] = typeof line === 'number' ? [line, line] : [line.start, line.end];
     const comment = `${filePath} ${side} ${start === end ? `line ${start}` : `lines ${start}-${end}`}`;
-    // A type change, such as a file turned into a symlink, captures two records for one path.
-    const records = files.filter((entry) => entry.path === filePath);
     if (records.length === 0) return [`${comment}: the review has no such file`];
     const ranges = records
       .flatMap((record) => record.hunks)
@@ -592,18 +617,13 @@ export function mergeCommentImports(
     }
 
     const targetThreads = threads
-      .filter(
-        (thread) =>
-          thread.scope !== 'review' &&
-          thread.filePath === commentImport.filePath &&
-          positionsMatch(thread.position, commentImport.position),
-      )
+      .filter((thread) => importTargetsThread(commentImport, thread))
       .sort(sortByNewestThread);
 
     const targetThread = targetThreads[0];
     if (!targetThread) {
       warnings.push(
-        `Skipped reply import for ${commentImport.filePath}:${getPositionKey(commentImport.position)} because no matching thread was found.`,
+        `Skipped reply import for ${describeImportPlace(commentImport)} because no matching thread was found.`,
       );
       continue;
     }

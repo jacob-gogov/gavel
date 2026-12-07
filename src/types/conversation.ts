@@ -19,7 +19,7 @@ export interface ConversationEvent {
   selection: DiffSelection;
   threadId: string;
   messageId: string;
-  scope?: 'line' | 'review';
+  scope?: 'line' | 'file' | 'review';
   file?: string;
   side?: DiffCommentPosition['side'];
   line?: DiffCommentPosition['line'];

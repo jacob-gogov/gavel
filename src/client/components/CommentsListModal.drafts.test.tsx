@@ -61,6 +61,7 @@ function renderPanel(overrides: Partial<Parameters<typeof CommentsListModal>[0]>
     unsentDrafts: {
       onNavigateToLine: vi.fn(),
       onAddComment: vi.fn(async () => {}),
+      onAddFileComment: vi.fn(async () => {}),
       diffFilePaths: new Set(['src/file1.ts']),
       codeFor: () => undefined,
     },
@@ -204,6 +205,7 @@ describe('Conversation unsent drafts', () => {
       unsentDrafts: {
         onNavigateToLine: vi.fn(),
         onAddComment: vi.fn(async () => {}),
+        onAddFileComment: vi.fn(async () => {}),
         diffFilePaths: new Set(['src/file1.ts']),
         codeFor,
       },
@@ -235,6 +237,7 @@ describe('Conversation unsent drafts', () => {
       unsentDrafts: {
         onNavigateToLine: vi.fn(),
         onAddComment: vi.fn(async () => {}),
+        onAddFileComment: vi.fn(async () => {}),
         diffFilePaths: new Set(),
         codeFor: () => undefined,
       },

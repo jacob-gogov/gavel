@@ -207,6 +207,31 @@ describe('commentImports', () => {
       vi.useRealTimers();
     });
 
+    it('adds a whole-file thread for an import without a position, and replies to it', () => {
+      const lineThread = createThread({ id: 'line', body: 'On a line' });
+      const result = mergeCommentImports(
+        [lineThread],
+        [
+          { type: 'thread', filePath: 'src/example.ts', body: 'About the whole file' },
+          { type: 'reply', filePath: 'src/example.ts', body: 'More on the file' },
+        ],
+      );
+
+      expect(result.warnings).toEqual([]);
+      const fileThread = result.threads.find((thread) => thread.scope === 'file');
+      expect(fileThread).toMatchObject({ scope: 'file', filePath: 'src/example.ts' });
+      expect(fileThread?.messages.map((message) => message.body)).toEqual([
+        'About the whole file',
+        'More on the file',
+      ]);
+      expect(result.threads.find((thread) => thread.id === 'line')?.messages).toHaveLength(1);
+
+      const again = mergeCommentImports(result.threads, [
+        { type: 'thread', filePath: 'src/example.ts', body: 'About the whole file' },
+      ]);
+      expect(again.threads).toHaveLength(2);
+    });
+
     it('skips a duplicate thread import with the same root message', () => {
       const existing = [createThread({ id: 'thread-1', body: 'Imported thread' })];
 
@@ -343,6 +368,15 @@ describe('commentImports', () => {
           files,
         ),
       ).toBeUndefined();
+    });
+
+    it('accepts a whole-file thread on a file the review has, and refuses one it lacks', () => {
+      expect(
+        commentsOutsideHunks([{ type: 'thread', filePath: 'image.png', body: 'b' }], files),
+      ).toBeUndefined();
+      expect(
+        commentsOutsideHunks([{ type: 'thread', filePath: 'src/gone.ts', body: 'b' }], files),
+      ).toContain('src/gone.ts (whole file): the review has no such file');
     });
 
     it('refuses lines outside every hunk, ranges across hunks, and files the review lacks', () => {

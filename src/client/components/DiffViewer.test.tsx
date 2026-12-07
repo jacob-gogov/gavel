@@ -69,6 +69,7 @@ function renderViewer(
           onToggleCollapsed={vi.fn()}
           onToggleAllCollapsed={vi.fn()}
           onAddComment={onAddComment}
+          onAddFileComment={vi.fn(async () => {})}
           onGenerateThreadPrompt={() => ''}
           onToggleThreadResolved={vi.fn()}
           onReplyToThread={vi.fn(async () => {})}

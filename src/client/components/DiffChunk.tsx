@@ -156,6 +156,7 @@ export const DiffChunk = memo(function DiffChunk({
       .filter(
         (thread) =>
           thread.scope !== 'review' &&
+          thread.scope !== 'file' &&
           lineShowsTarget(line, { side: thread.side ?? 'new', lineNumber: thread.line }),
       )
       .sort((a, b) => a.createdAt.localeCompare(b.createdAt));

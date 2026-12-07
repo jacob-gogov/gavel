@@ -19,6 +19,7 @@ import { fileCanExpandHiddenLines, fileSidesReadable, getViewerForFile } from '.
 import type { DiffViewerBodyProps } from '../viewers/types';
 
 import { DiffViewerHeader } from './DiffViewerHeader';
+import { FileComments } from './FileComments';
 import { anchorsNotShown, lastLineOf } from './LineCommentComposer';
 import type { AppearanceSettings } from './SettingsModal';
 
@@ -45,6 +46,8 @@ interface DiffViewerProps {
     codeContent?: string,
     side?: DiffSide,
   ) => Promise<void>;
+  /** Starts a thread on the whole file. */
+  onAddFileComment: (file: string, body: string) => Promise<void>;
   onGenerateThreadPrompt: (thread: CommentThread) => string;
   onToggleThreadResolved: (threadId: string) => void;
   onRemoveThread?: (threadId: string) => void;
@@ -215,6 +218,7 @@ export const DiffViewer = memo(function DiffViewer({
   onToggleCollapsed,
   onToggleAllCollapsed,
   onAddComment,
+  onAddFileComment,
   onGenerateThreadPrompt,
   onToggleThreadResolved,
   onRemoveThread,
@@ -248,13 +252,16 @@ export const DiffViewer = memo(function DiffViewer({
   repositoryPath,
 }: DiffViewerProps) {
   const isCollapsed = collapsedFiles.has(file.path);
+  const [fileComposerOpen, setFileComposerOpen] = useState(false);
   // Expanded context does not survive a reload or a review switch, so a line draft
   // that no chunk shows reopens its gap the way a thread does.
   const lineDraftAnchors = useLineDraftAnchors(file.path);
   const commentTargets = useMemo<CommentTarget[]>(
     () => [
       ...threads.flatMap((thread) =>
-        thread.scope === 'review' ? [] : [{ side: thread.side ?? 'new', line: thread.line }],
+        thread.scope === 'review' || thread.scope === 'file'
+          ? []
+          : [{ side: thread.side ?? 'new', line: thread.line }],
       ),
       ...anchorsNotShown(lineDraftAnchors, mergedChunks).map((anchor) => ({
         side: anchor.side,
@@ -474,7 +481,29 @@ export const DiffViewer = memo(function DiffViewer({
             ? () => onOpenInEditor(file.path, file.chunks[0]?.newStart ?? 1)
             : undefined
         }
+        onCommentOnFile={() => {
+          if (isCollapsed) onToggleCollapsed(file.path);
+          setFileComposerOpen(true);
+        }}
       />
+
+      {!isCollapsed && (
+        <FileComments
+          filePath={file.path}
+          threads={threads}
+          composerOpen={fileComposerOpen}
+          onCloseComposer={() => setFileComposerOpen(false)}
+          onAddFileComment={onAddFileComment}
+          onGenerateThreadPrompt={onGenerateThreadPrompt}
+          onToggleThreadResolved={onToggleThreadResolved}
+          onRemoveThread={onRemoveThread}
+          onRestoreComment={onRestoreComment}
+          onReplyToThread={onReplyToThread}
+          onRemoveMessage={onRemoveMessage}
+          onUpdateMessage={onUpdateMessage}
+          syntaxTheme={syntaxTheme}
+        />
+      )}
 
       {!isCollapsed && (
         <FileLevelTokensProvider value={fileLevelTokens}>

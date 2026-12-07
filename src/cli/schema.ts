@@ -57,7 +57,7 @@ const reviewOpPlacement = { followingIds: array(string), precedingIds: array(str
 const threadFields = {
   capture: ref('CaptureAnchor'),
   id: string,
-  scope: enumeration('line', 'review'),
+  scope: enumeration('line', 'file', 'review'),
   createdAt: timestamp,
   updatedAt: timestamp,
   resolution: ref('ThreadResolution'),
@@ -305,6 +305,17 @@ const definitions: Record<string, Schema> = {
         ['id', 'createdAt', 'updatedAt', 'messages', 'filePath', 'position'],
       ),
       {
+        ...object({ ...threadFields, scope: { const: 'file' }, filePath: string }, [
+          'id',
+          'scope',
+          'createdAt',
+          'updatedAt',
+          'messages',
+          'filePath',
+        ]),
+        not: { required: ['position'] },
+      },
+      {
         ...object({ ...threadFields, scope: { const: 'review' } }, [
           'id',
           'scope',
@@ -332,6 +343,13 @@ const definitions: Record<string, Schema> = {
         },
         ['id', 'createdAt', 'updatedAt', 'messages', 'file', 'line'],
       ),
+      {
+        ...object(
+          { ...threadFields, scope: { const: 'file' }, file: string, isOutdated: boolean },
+          ['id', 'scope', 'createdAt', 'updatedAt', 'messages', 'file'],
+        ),
+        not: { anyOf: [{ required: ['line'] }, { required: ['side'] }] },
+      },
       {
         ...object({ ...threadFields, scope: { const: 'review' }, isOutdated: boolean }, [
           'id',
@@ -449,7 +467,7 @@ const definitions: Record<string, Schema> = {
       type: enumeration('comment.created', 'comment.updated'),
       threadId: string,
       messageId: string,
-      scope: enumeration('line', 'review'),
+      scope: enumeration('line', 'file', 'review'),
       file: string,
       side: enumeration('old', 'new'),
       line: ref('LineRange'),
@@ -666,10 +684,10 @@ const definitions: Record<string, Schema> = {
     },
     ['cursor', 'reviews'],
   ),
-  CommentImport: object(importFields, ['type', 'filePath', 'position', 'body']),
+  CommentImport: object(importFields, ['type', 'filePath', 'body']),
   CommentImportRequest: {
     description:
-      "JSON input to --comment / comment add (POST /api/comment-imports). A single object or array. Import timestamps must be parseable dates; body is trimmed. Reply imports target the newest matching file/position thread. Omit author: it defaults to the agent that launched the server (reviewContext.agent). In a named review, a thread must lie inside one hunk of its file on the side it names, numbered as the patch numbers them; otherwise the request fails with an error listing that file's hunk ranges and adds nothing.",
+      "JSON input to --comment / comment add (POST /api/comment-imports). A single object or array. Import timestamps must be parseable dates; body is trimmed. Omit position for a comment on the whole file. Reply imports target the newest matching file/position thread, or with no position the newest whole-file thread of the file. Omit author: it defaults to the agent that launched the server (reviewContext.agent). In a named review, a thread must lie inside one hunk of its file on the side it names, numbered as the patch numbers them; otherwise the request fails with an error listing that file's hunk ranges and adds nothing.",
     oneOf: [ref('CommentImport'), array(ref('CommentImport'))],
   },
   CommentImportResponse: object({

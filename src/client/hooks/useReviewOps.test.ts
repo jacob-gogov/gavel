@@ -297,7 +297,7 @@ describe('useReviewOps', () => {
     });
 
     const [shown] = result.current.threads;
-    expect(shown?.scope === 'review' ? undefined : shown?.position.line).toBe(2);
+    expect(shown?.position?.line).toBe(2);
   });
 
   it('takes a read from a restarted server even when its comment version is lower', async () => {

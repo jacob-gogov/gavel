@@ -20,7 +20,7 @@ export type PresentationLine = DiffLine & { seenSince?: number; newSince?: numbe
 /** Whether a line thread covers the line, on the side the thread is on. */
 export function lineHasComment(threads: CommentThread[]): (line: DiffLine) => boolean {
   const ranges = threads.flatMap((thread) => {
-    if (thread.scope === 'review') return [];
+    if (thread.scope === 'review' || thread.scope === 'file') return [];
     const [start, end] = Array.isArray(thread.line) ? thread.line : [thread.line, thread.line];
     return [{ side: thread.side ?? 'new', start, end }];
   });

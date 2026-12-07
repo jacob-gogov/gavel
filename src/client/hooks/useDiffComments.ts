@@ -101,6 +101,13 @@ export function useDiffComments(
     [newThread],
   );
 
+  const addFileThread = useCallback(
+    (filePath: string, body: string) => {
+      newThread({ scope: 'file', filePath }, body);
+    },
+    [newThread],
+  );
+
   const toggleThreadResolved = useCallback(
     (threadId: string) => {
       const thread = liveThreads.find((item) => item.id === threadId);
@@ -253,6 +260,7 @@ export function useDiffComments(
     restoreComment,
     addThread,
     addReviewThread,
+    addFileThread,
     toggleThreadResolved,
     replyToThread,
     removeThread,

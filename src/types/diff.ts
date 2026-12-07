@@ -214,13 +214,15 @@ interface CommentThreadBase {
 export type DiffCommentThread = CommentThreadBase &
   (
     | { scope?: 'line'; filePath: string; position: DiffCommentPosition }
+    | { scope: 'file'; filePath: string; position?: never }
     | { scope: 'review'; filePath?: never; position?: never }
   );
 
 interface CommentImportBase {
   id?: string;
   filePath: string;
-  position: DiffCommentPosition;
+  /** Absent for a comment on the whole file. */
+  position?: DiffCommentPosition;
   body: string;
   author?: string;
   createdAt?: string;
@@ -294,6 +296,7 @@ interface DisplayCommentThreadBase {
 export type CommentThread = DisplayCommentThreadBase &
   (
     | { scope?: 'line'; file: string; line: LineNumber; side?: DiffSide }
+    | { scope: 'file'; file: string; line?: never; side?: never }
     | { scope: 'review'; file?: never; line?: never; side?: never }
   );
 

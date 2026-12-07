@@ -385,6 +385,7 @@ function App() {
     threads,
     addThread,
     addReviewThread,
+    addFileThread,
     replyToThread,
     toggleThreadResolved,
     removeThread,
@@ -1246,7 +1247,9 @@ function App() {
   const { cursor, isHelpOpen, setIsHelpOpen, setCursorPosition, rememberFilePosition } =
     useKeyboardNavigation({
       files: navigableFiles,
-      comments: normalizedThreads.filter((thread) => thread.scope !== 'review'),
+      comments: normalizedThreads.filter(
+        (thread) => thread.scope !== 'review' && thread.scope !== 'file',
+      ),
       viewMode: diffMode,
       reviewedFiles: viewedFiles,
       collapsedFiles: navigationSkippedFiles,
@@ -1325,7 +1328,7 @@ function App() {
   // While the changes-since view is on, a thread's hunk is revealed before anything acts on the
   // thread: the view collapses an unchanged hunk whose threads are all resolved.
   const revealThreadHunk = (thread: CommentThread) => {
-    if (since === undefined || thread.scope === 'review') return;
+    if (since === undefined || thread.scope === 'review' || thread.scope === 'file') return;
     const position = findCommentPosition(thread, canonicalFiles);
     if (!position) return;
     revealHunk(
@@ -1963,6 +1966,13 @@ function App() {
     },
     [addThread],
   );
+  const handleAddFileComment = useCallback(
+    (filePath: string, body: string): Promise<void> => {
+      addFileThread(filePath, body);
+      return Promise.resolve();
+    },
+    [addFileThread],
+  );
 
   const handleCopyAllComments = () =>
     copyAll(
@@ -1989,6 +1999,12 @@ function App() {
   // thread reveal scrolls its card in and rings it.
   const handleNavigateToComment = (thread: CommentThread) => {
     if (thread.scope === 'review') return;
+    if (thread.scope === 'file') {
+      if (!navigableFiles.some((file) => file.path === thread.file)) return;
+      handleFileOpened(thread.file);
+      setThreadToReveal(thread.id);
+      return;
+    }
     const anchor = threadLineAnchor(thread);
     if (!canShowLinkedLine(anchor)) return;
     handleNavigateToDraftLine(anchor, 'none');
@@ -2088,6 +2104,11 @@ function App() {
     openFile: (filePath) => {
       setIsCommentsListOpen(false);
       handleFileOpened(filePath);
+    },
+    jumpToFileThread: (filePath, threadId) => {
+      setIsCommentsListOpen(false);
+      handleFileOpened(filePath);
+      setThreadToReveal(threadId);
     },
     // The line's own scroll would still be animating when the card is measured, so the card
     // reveal below is this jump's only scroll.
@@ -2632,6 +2653,7 @@ function App() {
                       onToggleCollapsed={toggleFileCollapsed}
                       onToggleAllCollapsed={toggleAllFilesCollapsed}
                       onAddComment={handleAddComment}
+                      onAddFileComment={handleAddFileComment}
                       onGenerateThreadPrompt={handleGenerateThreadPrompt}
                       onToggleThreadResolved={handleToggleThreadResolved}
                       onRemoveThread={removeThread}
@@ -2725,6 +2747,7 @@ function App() {
           unsentDrafts={{
             diffFilePaths,
             onAddComment: handleAddComment,
+            onAddFileComment: handleAddFileComment,
             onNavigateToLine: handleNavigateToDraftLine,
             codeFor: codeForDraft,
           }}

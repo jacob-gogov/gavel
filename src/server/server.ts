@@ -898,8 +898,9 @@ export async function startServer(options: ServerOptions): Promise<{
 
   /**
    * Moves each line thread anchored to the previous capture whose hunk the new capture keeps
-   * unchanged to its new line numbers and capture, so it no longer reads as outdated. Threads on
-   * edited hunks and older captures, and review-scope threads, keep their capture.
+   * unchanged to its new line numbers and capture, so it no longer reads as outdated, and each file
+   * thread whose file the new capture still changes. Threads on edited hunks, removed files and
+   * older captures, and review-scope threads, keep their capture.
    */
   function carryThreads(previous: NamedReviewState, current: NamedReviewState): void {
     const session = getOrCreateCommentSession(current.selection);
@@ -909,10 +910,16 @@ export async function startServer(options: ServerOptions): Promise<{
       patchDigest: current.metadata.patchDigest,
     };
     const previousThreads = session.threads;
+    const currentPaths = new Set(current.capture.files.map((file) => file.path));
     let carried = false;
-    const nextThreads = previousThreads.map((thread) => {
+    const nextThreads = previousThreads.map((thread): DiffCommentThread => {
       if (thread.capture?.version !== previous.metadata.version || thread.scope === 'review')
         return thread;
+      if (thread.scope === 'file') {
+        if (!currentPaths.has(thread.filePath)) return thread;
+        carried = true;
+        return { ...thread, capture };
+      }
       const line = carry(thread.filePath, thread.position.side, thread.position.line);
       if (line === undefined) return thread;
       carried = true;
@@ -1479,6 +1486,19 @@ export async function startServer(options: ServerOptions): Promise<{
       return {
         id: thread.id,
         scope: 'review',
+        createdAt: thread.createdAt,
+        updatedAt: thread.updatedAt,
+        messages: thread.messages,
+        resolution: thread.resolution,
+        isQuestion: thread.isQuestion,
+        capture: thread.capture,
+      };
+    }
+    if (thread.scope === 'file') {
+      return {
+        id: thread.id,
+        scope: 'file',
+        filePath: 'filePath' in thread ? thread.filePath : thread.file,
         createdAt: thread.createdAt,
         updatedAt: thread.updatedAt,
         messages: thread.messages,

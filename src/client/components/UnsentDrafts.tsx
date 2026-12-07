@@ -6,10 +6,12 @@ import {
   useCommentDraft,
   useDraftAnchors,
   type DraftAnchor,
+  type FileDraftAnchor,
   type LineDraftAnchor,
 } from '../hooks/useCommentDrafts';
 import { renderBidiText } from '../utils/bidiControls';
 
+import { FileCommentComposer } from './FileComments';
 import { describeLines, LineCommentComposer } from './LineCommentComposer';
 import type { AppearanceSettings } from './SettingsModal';
 
@@ -26,6 +28,7 @@ interface UnsentDraftsProps {
     codeContent?: string,
     side?: DiffSide,
   ) => Promise<void>;
+  onAddFileComment: (filePath: string, body: string) => Promise<void>;
   onNavigateToLine: (anchor: LineDraftAnchor) => void;
   // The code the diff shows now under a draft's lines, or undefined when the diff
   // does not show all of them; the draft then sends the code it saved.
@@ -44,6 +47,7 @@ export function UnsentDrafts({
   diffFilePaths,
   syntaxTheme,
   onAddComment,
+  onAddFileComment,
   onNavigateToLine,
   codeFor,
   onNavigateToThread,
@@ -76,6 +80,14 @@ export function UnsentDrafts({
               syntaxTheme={syntaxTheme}
               onAddComment={onAddComment}
               onNavigateToLine={onNavigateToLine}
+              onClosePanel={onClosePanel}
+            />
+          ) : anchor.kind === 'file' ? (
+            <FileDraftEntry
+              key={draftKey(anchor)}
+              anchor={anchor}
+              inDiff={diffFilePaths.has(anchor.filePath)}
+              onAddFileComment={onAddFileComment}
               onClosePanel={onClosePanel}
             />
           ) : (
@@ -146,12 +158,40 @@ function LineDraftEntry({
   );
 }
 
+function FileDraftEntry({
+  anchor,
+  inDiff,
+  onAddFileComment,
+  onClosePanel,
+}: {
+  anchor: FileDraftAnchor;
+  inDiff: boolean;
+  onAddFileComment: UnsentDraftsProps['onAddFileComment'];
+  onClosePanel: () => void;
+}) {
+  return (
+    <FileCommentComposer
+      anchor={anchor}
+      title={
+        <>
+          Comment on {renderBidiText(anchor.filePath)}
+          {inDiff ? '' : ', which is not in this diff'}
+        </>
+      }
+      autoFocus={false}
+      onSubmit={(body) => onAddFileComment(anchor.filePath, body)}
+      onClose={() => {}}
+      onEscape={onClosePanel}
+    />
+  );
+}
+
 function ThreadDraftRow({
   anchor,
   thread,
   onNavigateToThread,
 }: {
-  anchor: Exclude<DraftAnchor, LineDraftAnchor>;
+  anchor: Exclude<DraftAnchor, LineDraftAnchor | FileDraftAnchor>;
   thread: CommentThread | undefined;
   onNavigateToThread: UnsentDraftsProps['onNavigateToThread'];
 }) {
@@ -173,6 +213,10 @@ function ThreadDraftRow({
     'Edit of a deleted message'
   ) : thread.scope === 'review' ? (
     `${action} on the review conversation`
+  ) : thread.scope === 'file' ? (
+    <>
+      {action} on {renderBidiText(thread.file)} (file)
+    </>
   ) : (
     <>
       {action} on {renderBidiText(thread.file)}:

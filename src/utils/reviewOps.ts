@@ -49,7 +49,9 @@ function isThread(value: unknown): value is DiffCommentThread {
     Array.isArray(value.messages) &&
     value.messages.length > 0 &&
     value.messages.every(isMessage) &&
-    (value.scope === 'review' || (typeof value.filePath === 'string' && isPosition(value.position)))
+    (value.scope === 'review' ||
+      (value.scope === 'file' && typeof value.filePath === 'string') ||
+      (typeof value.filePath === 'string' && isPosition(value.position)))
   );
 }
 
