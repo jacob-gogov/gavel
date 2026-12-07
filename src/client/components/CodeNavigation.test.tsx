@@ -130,6 +130,15 @@ describe('CodeNavigation', () => {
       expect(screen.queryByRole('tooltip')).toBeNull();
     });
 
+    it('closes at once on a scroll of the page, but not on a scroll inside it', async () => {
+      const card = await showCard();
+      act(() => void card.dispatchEvent(new Event('scroll')));
+      expect(screen.getByRole('tooltip')).toBe(card);
+
+      act(() => void document.body.dispatchEvent(new Event('scroll')));
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
+
     it('closes on Escape, and Escape goes no further', async () => {
       await showCard();
       const onKey = vi.fn();

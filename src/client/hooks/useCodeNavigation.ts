@@ -214,7 +214,20 @@ export function useCodeNavigation(handlers: CodeNavigationHandlers) {
       leave();
     };
 
+    // A scroll moves the code away from the hover, so it closes at once. A scroll inside the
+    // card is the reader going through a long hover.
+    const onScroll = (event: Event) => {
+      if (event.target instanceof Element && event.target.closest(`[${KEEP_HOVER_ATTRIBUTE}]`)) {
+        return;
+      }
+      clearTimeout(timer);
+      target = null;
+      underline();
+      if (shown) leave();
+    };
+
     document.addEventListener('pointermove', onPointerMove);
+    document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     window.addEventListener('keydown', onEscape, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey);
@@ -228,6 +241,7 @@ export function useCodeNavigation(handlers: CodeNavigationHandlers) {
       underline();
       document.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('keydown', onEscape, true);
+      document.removeEventListener('scroll', onScroll, true);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('keyup', onKey);
