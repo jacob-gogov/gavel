@@ -2,7 +2,6 @@ import { fireEvent, render } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffChunk as DiffChunkData } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 
 import { DiffChunk } from './DiffChunk';
 
@@ -34,21 +33,19 @@ const asyncNoop = async () => {};
 
 const renderChunk = (mode: 'unified' | 'split') => {
   const view = render(
-    <WordHighlightProvider>
-      <DiffChunk
-        chunk={chunk}
-        chunkIndex={0}
-        threads={[]}
-        mode={mode}
-        onAddComment={asyncNoop}
-        onGenerateThreadPrompt={() => ''}
-        onToggleThreadResolved={noop}
-        onReplyToThread={asyncNoop}
-        onRemoveMessage={noop}
-        onUpdateMessage={noop}
-        filename="file.ts"
-      />
-    </WordHighlightProvider>,
+    <DiffChunk
+      chunk={chunk}
+      chunkIndex={0}
+      threads={[]}
+      mode={mode}
+      onAddComment={asyncNoop}
+      onGenerateThreadPrompt={() => ''}
+      onToggleThreadResolved={noop}
+      onReplyToThread={asyncNoop}
+      onRemoveMessage={noop}
+      onUpdateMessage={noop}
+      filename="file.ts"
+    />,
   );
   return [...view.container.querySelectorAll('[data-diff-line-row="true"]')];
 };

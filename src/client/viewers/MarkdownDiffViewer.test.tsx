@@ -3,7 +3,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 
 import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import type { MergedChunk } from '../hooks/useExpandedLines';
 
 import { MarkdownDiffViewer } from './MarkdownDiffViewer';
@@ -62,11 +61,7 @@ const createProps = (overrides: Partial<DiffViewerBodyProps> = {}): DiffViewerBo
 });
 
 const renderViewer = (overrides: Partial<DiffViewerBodyProps> = {}) =>
-  render(
-    <WordHighlightProvider>
-      <MarkdownDiffViewer {...createProps(overrides)} />
-    </WordHighlightProvider>,
-  );
+  render(<MarkdownDiffViewer {...createProps(overrides)} />);
 
 const mermaidChunks: MergedChunk[] = [
   {

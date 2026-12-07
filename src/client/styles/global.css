@@ -470,17 +470,17 @@ tr.drag-selected-last td::after {
   border-bottom-width: 2px;
 }
 
-/* Word highlighting styles. Every word of a highlighted line is a .word-token, so keep it
-   unpositioned: WebKit updates each positioned element inside the diff scroller on every
-   scroll step, and positioned tokens made long diffs scroll slowly on an iPad. */
+/* The word under the pointer gets a faint background, as a code editor shows. Every word of a
+   highlighted line is a .word-token, so keep it unpositioned: WebKit updates each positioned
+   element inside the diff scroller on every scroll step, and positioned tokens made long diffs
+   scroll slowly on an iPad. */
 .word-token {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
+  border-radius: 2px;
+  transition: background-color 0.1s ease;
 }
 
-.word-highlight {
-  background-color: var(--word-highlight-color, #fffd54);
-  border-radius: 2px;
+.word-token:hover {
+  background-color: var(--word-hover-color);
 }
 
 /* Browser native UI color scheme (scrollbars, form elements, etc.) */
@@ -492,14 +492,12 @@ tr.drag-selected-last td::after {
   color-scheme: light;
 }
 
-/* Dark theme word highlight */
 [data-theme="dark"] {
-  --word-highlight-color: rgba(255, 253, 84, 0.3);
+  --word-hover-color: rgb(255 255 255 / 0.1);
 }
 
-/* Light theme word highlight */
 [data-theme="light"] {
-  --word-highlight-color: #fffd54;
+  --word-hover-color: rgb(0 0 0 / 0.07);
 }
 
 /* A bidi control character (see bidiControls.tsx) shows as its code point, such as

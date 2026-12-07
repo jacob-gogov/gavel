@@ -25,8 +25,6 @@ export interface PrismSyntaxHighlighterProps {
     key: number,
     getTokenProps: (options: { token: Token }) => Record<string, unknown>,
   ) => React.ReactNode;
-  onMouseOver?: (e: React.MouseEvent) => void;
-  onMouseOut?: (e: React.MouseEvent) => void;
 }
 
 export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter({
@@ -37,8 +35,6 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
   filename = '',
   precomputedTokens,
   renderToken,
-  onMouseOver,
-  onMouseOut,
 }: PrismSyntaxHighlighterProps) {
   const detectedLang = language || (filename ? getPrismLanguageFromFilename(filename) : 'text');
   const { actualLang } = useHighlightedCode(code, detectedLang);
@@ -57,8 +53,6 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
             background: 'transparent',
             backgroundColor: 'transparent',
           }}
-          onMouseOver={onMouseOver}
-          onMouseOut={onMouseOut}
         >
           {lines.map((line, i) => (
             <React.Fragment key={i}>
@@ -81,7 +75,7 @@ export const PrismSyntaxHighlighter = React.memo(function PrismSyntaxHighlighter
         </span>
       );
     },
-    [className, onMouseOver, onMouseOut, renderToken, precomputedTokens],
+    [className, renderToken, precomputedTokens],
   );
 
   const codeForHighlight = hasPrecomputed ? '' : code;

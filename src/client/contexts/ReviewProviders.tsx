@@ -7,7 +7,6 @@ import type { ClientInboxDelivery } from '../hooks/useInboxDelivery';
 import { AgentUpdatesContext, type AgentUpdatesReadState } from './AgentUpdatesContext';
 import { CommentLinkContext, type FollowCommentLink } from './CommentLinkContext';
 import { CommentDeliveryContext } from './CommentDeliveryContext';
-import { WordHighlightProvider } from './WordHighlightContext';
 
 export function ReviewProviders({
   agentUpdates,
@@ -33,7 +32,7 @@ export function ReviewProviders({
       <CommentDraftScope value={draftScope}>
         <CommentLinkContext.Provider value={followCommentLink}>
           <CommentDeliveryContext.Provider value={delivery}>
-            <WordHighlightProvider>{children}</WordHighlightProvider>
+            {children}
           </CommentDeliveryContext.Provider>
         </CommentLinkContext.Provider>
       </CommentDraftScope>

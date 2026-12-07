@@ -36,11 +36,6 @@ export function isValidWord(word: string): boolean {
   return true;
 }
 
-export function normalizeWord(word: string): string {
-  return word.toLowerCase();
-}
-
-// Check if a token content is a valid word (not just symbols)
 export function isWordToken(content: string): boolean {
   // Trim spaces from token content
   const trimmed = content.trim();

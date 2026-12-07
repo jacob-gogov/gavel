@@ -3,7 +3,6 @@ import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffChunk, DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import {
   CommentDraftScope,
   useCommentDraft,
@@ -57,38 +56,36 @@ function renderViewer(
   extraProps: Partial<ComponentProps<typeof DiffViewer>> = {},
 ) {
   return render(
-    <WordHighlightProvider>
-      <CommentDraftScope value="review-a">
-        <DiffViewer
-          file={shownFile}
-          threads={[]}
-          diffMode="unified"
-          reviewedFiles={new Set()}
-          onToggleReviewed={vi.fn()}
-          collapsedFiles={new Set()}
-          onToggleCollapsed={vi.fn()}
-          onToggleAllCollapsed={vi.fn()}
-          onAddComment={onAddComment}
-          onAddFileComment={vi.fn(async () => {})}
-          onGenerateThreadPrompt={() => ''}
-          onToggleThreadResolved={vi.fn()}
-          onReplyToThread={vi.fn(async () => {})}
-          onRemoveMessage={vi.fn()}
-          onUpdateMessage={vi.fn()}
-          baseCommitish="HEAD"
-          targetCommitish="."
-          mergedChunks={chunks}
-          expandLines={vi.fn(async () => {})}
-          expandAllBetweenChunks={expandAllBetweenChunks}
-          expandAllLines={vi.fn(async () => {})}
-          collapseExpandedLines={vi.fn()}
-          prefetchFileContent={vi.fn(async () => {})}
-          isExpandLoading={false}
-          pendingJump={pendingJump}
-          {...extraProps}
-        />
-      </CommentDraftScope>
-    </WordHighlightProvider>,
+    <CommentDraftScope value="review-a">
+      <DiffViewer
+        file={shownFile}
+        threads={[]}
+        diffMode="unified"
+        reviewedFiles={new Set()}
+        onToggleReviewed={vi.fn()}
+        collapsedFiles={new Set()}
+        onToggleCollapsed={vi.fn()}
+        onToggleAllCollapsed={vi.fn()}
+        onAddComment={onAddComment}
+        onAddFileComment={vi.fn(async () => {})}
+        onGenerateThreadPrompt={() => ''}
+        onToggleThreadResolved={vi.fn()}
+        onReplyToThread={vi.fn(async () => {})}
+        onRemoveMessage={vi.fn()}
+        onUpdateMessage={vi.fn()}
+        baseCommitish="HEAD"
+        targetCommitish="."
+        mergedChunks={chunks}
+        expandLines={vi.fn(async () => {})}
+        expandAllBetweenChunks={expandAllBetweenChunks}
+        expandAllLines={vi.fn(async () => {})}
+        collapseExpandedLines={vi.fn()}
+        prefetchFileContent={vi.fn(async () => {})}
+        isExpandLoading={false}
+        pendingJump={pendingJump}
+        {...extraProps}
+      />
+    </CommentDraftScope>,
   );
 }
 

@@ -3,7 +3,6 @@ import mermaid from 'mermaid';
 import { describe, expect, it, vi } from 'vitest';
 
 import { CommentLinkContext } from '../contexts/CommentLinkContext';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 
@@ -203,12 +202,10 @@ describe('CommentBodyRenderer', () => {
 
   it('renders suggestion blocks with the suggested code', () => {
     const { container } = render(
-      <WordHighlightProvider>
-        <CommentBodyRenderer
-          body={'Try this:\n\n```suggestion\nconst y = 2;\n```'}
-          originalCode="const y = 1;"
-        />
-      </WordHighlightProvider>,
+      <CommentBodyRenderer
+        body={'Try this:\n\n```suggestion\nconst y = 2;\n```'}
+        originalCode="const y = 1;"
+      />,
     );
 
     expect(container).toHaveTextContent('Try this:');
@@ -220,11 +217,9 @@ describe('CommentBodyRenderer', () => {
 
   it('renders markdown around suggestion blocks', () => {
     const { container } = render(
-      <WordHighlightProvider>
-        <CommentBodyRenderer
-          body={'**Before** the block\n\n```suggestion\nnew code\n```\n\n*After* the block'}
-        />
-      </WordHighlightProvider>,
+      <CommentBodyRenderer
+        body={'**Before** the block\n\n```suggestion\nnew code\n```\n\n*After* the block'}
+      />,
     );
 
     expect(container.querySelector('strong')).toHaveTextContent('Before');
@@ -336,11 +331,7 @@ describe('CommentBodyRenderer bidi controls', () => {
     ['a diff code block', '```diff\n+a\u202Eb\n```'],
     ['a suggestion', '```suggestion\na\u202Eb\n```'],
   ])('marks bidi controls in %s', (_kind, body) => {
-    const { container } = render(
-      <WordHighlightProvider>
-        <CommentBodyRenderer body={body} />
-      </WordHighlightProvider>,
-    );
+    const { container } = render(<CommentBodyRenderer body={body} />);
 
     expect(markers(container)).toEqual(['U+202E']);
   });

@@ -9,7 +9,6 @@ import type {
   LineNumber,
 } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import { CommentDraftScope, useCommentDraft } from '../hooks/useCommentDrafts';
 import { hideWhitespaceChanges, type PresentationLine } from '../utils/ignoreWhitespace';
 
@@ -45,8 +44,7 @@ const testChunk: DiffChunkData = {
 
 const noop = () => {};
 const asyncNoop = async () => {};
-const renderWithProviders = (ui: ReactNode) =>
-  render(<WordHighlightProvider>{ui}</WordHighlightProvider>);
+const renderWithProviders = (ui: ReactNode) => render(ui);
 
 describe('DiffChunk line-number selection', () => {
   const chunk: DiffChunkData = {

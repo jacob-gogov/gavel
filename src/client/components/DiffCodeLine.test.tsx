@@ -1,8 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
-
 import { DiffCodeLine } from './DiffCodeLine';
 
 describe('DiffCodeLine', () => {
@@ -11,11 +9,9 @@ describe('DiffCodeLine', () => {
     ['delete', '-'],
   ] as const)('keeps the %s prefix out of copied text', (type, prefix) => {
     render(
-      <WordHighlightProvider>
-        <DiffCodeLine
-          line={{ type, content: 'const value = 1;', oldLineNumber: 1, newLineNumber: 1 }}
-        />
-      </WordHighlightProvider>,
+      <DiffCodeLine
+        line={{ type, content: 'const value = 1;', oldLineNumber: 1, newLineNumber: 1 }}
+      />,
     );
 
     expect(screen.getByText(prefix)).toHaveClass('select-none');
@@ -39,13 +35,11 @@ describe('DiffCodeLine bidi controls', () => {
     ],
   ])('marks each control in %s and copies the original line', (_path, diffSegments) => {
     const { container } = render(
-      <WordHighlightProvider>
-        <DiffCodeLine
-          line={{ type: 'add', content, newLineNumber: 1 }}
-          filename="check.js"
-          diffSegments={diffSegments}
-        />
-      </WordHighlightProvider>,
+      <DiffCodeLine
+        line={{ type: 'add', content, newLineNumber: 1 }}
+        filename="check.js"
+        diffSegments={diffSegments}
+      />,
     );
 
     expect(markers(container)).toEqual(['U+202E', 'U+2066', 'U+2069', 'U+2066']);

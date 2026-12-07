@@ -2,7 +2,6 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { DiffFile } from '../../types/diff';
-import { WordHighlightProvider } from '../contexts/WordHighlightContext';
 import type { MergedChunk } from '../hooks/useExpandedLines';
 
 import { NotebookDiffViewer } from './NotebookDiffViewer';
@@ -81,11 +80,7 @@ const createProps = (overrides: Partial<DiffViewerBodyProps> = {}): DiffViewerBo
 });
 
 const renderViewer = (overrides: Partial<DiffViewerBodyProps> = {}) =>
-  render(
-    <WordHighlightProvider>
-      <NotebookDiffViewer {...createProps(overrides)} />
-    </WordHighlightProvider>,
-  );
+  render(<NotebookDiffViewer {...createProps(overrides)} />);
 
 describe('NotebookDiffViewer', () => {
   beforeEach(() => {
