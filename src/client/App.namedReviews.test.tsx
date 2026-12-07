@@ -1218,6 +1218,8 @@ describe('named captures in the browser', () => {
     await screen.findByRole('status', { name: 'Changes shown' });
     await waitFor(() => expect(card()).not.toBeNull());
 
+    // The diff shows the thread closed until it is opened.
+    fireEvent.click(screen.getByRole('button', { name: 'Expand thread' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Resolve thread' }));
     await waitFor(() => expect(state.threads[0]?.resolution?.resolved).toBe(true));
     expect(card()).not.toBeNull();

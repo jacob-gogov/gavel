@@ -621,7 +621,7 @@ describe('App Component - Clear Comments Functionality', () => {
       fireEvent.keyDown(document.body, { key: 'j', code: 'KeyJ' });
       await waitFor(() => expect(row('first.ts')).toHaveClass('file-tree-row-selected'));
 
-      fireEvent.click(screen.getByRole('button', { name: 'Collapse thread' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Expand thread' }));
 
       await waitFor(() => expect(row('second.ts')).toHaveClass('file-tree-row-selected'));
       expect(cursorText()).toContain('const second = 1;');
@@ -638,6 +638,7 @@ describe('App Component - Clear Comments Functionality', () => {
       ];
       mockFetch({ ...mockDiffResponse, files: [file('first.ts'), file('second.ts')] });
       renderApp();
+      fireEvent.click(await screen.findByRole('button', { name: 'Expand thread' }));
       await screen.findByRole('link', { name: 'the first file' });
       mockLayout();
 

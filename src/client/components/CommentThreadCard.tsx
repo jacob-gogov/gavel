@@ -413,6 +413,11 @@ interface CommentThreadCardProps {
   onEscapeKeepingDraft?: () => void;
   /** The place a review-scope thread names in its header. */
   reviewLabel?: string;
+  /**
+   * Starts closed to its one-line heading, which the diff uses so a thread splits the code by
+   * one line. Focus, as a link or Conversation gives the card, opens it.
+   */
+  startCollapsed?: boolean;
 }
 
 export function CommentThreadCard({
@@ -435,6 +440,7 @@ export function CommentThreadCard({
   syntaxTheme,
   onEscapeKeepingDraft,
   reviewLabel = 'Review conversation',
+  startCollapsed = false,
 }: CommentThreadCardProps) {
   const { status: copyStatus, copy } = useCopy();
   const contentId = useId();
@@ -442,11 +448,14 @@ export function CommentThreadCard({
   // the restored draft shows.
   const restoredDraft = useThreadHadDraftOnMount(thread.id);
   const [isCollapsed, setIsCollapsed] = useState(
-    Boolean(thread.deleted || (thread.resolution?.resolved && !focusedMessageId && !restoredDraft)),
+    Boolean(
+      thread.deleted ||
+      ((startCollapsed || thread.resolution?.resolved) && !focusedMessageId && !restoredDraft),
+    ),
   );
   useEffect(() => {
-    setIsCollapsed(Boolean(thread.deleted || thread.resolution?.resolved));
-  }, [thread.deleted, thread.resolution?.resolved]);
+    setIsCollapsed(Boolean(thread.deleted || thread.resolution?.resolved || startCollapsed));
+  }, [thread.deleted, thread.resolution?.resolved, startCollapsed]);
   useEffect(() => {
     if (focusedMessageId && !thread.deleted) setIsCollapsed(false);
   }, [focusedMessageId, focusRequest, thread.deleted]);
@@ -529,7 +538,7 @@ export function CommentThreadCard({
       onFocus={(event) => {
         if (event.target === event.currentTarget && !thread.deleted) setIsCollapsed(false);
       }}
-      className={`rounded-md border border-yellow-600/50 border-l-4 border-l-yellow-400 bg-github-bg-tertiary p-3 font-sans shadow-sm transition-all ${
+      className={`rounded-md border border-yellow-600/50 border-l-4 border-l-yellow-400 bg-github-bg-tertiary ${startCollapsed && isCollapsed ? 'px-2 py-0.5' : 'p-3'} font-sans shadow-sm transition-all ${
         onClick ? 'cursor-pointer hover:shadow-md' : ''
       }`}
       onClick={onClick}

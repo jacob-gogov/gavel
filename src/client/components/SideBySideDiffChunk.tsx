@@ -658,8 +658,9 @@ export function SideBySideDiffChunk({
                             }`}
                           >
                             <div className={`${layout === 'full' ? 'w-full' : 'w-1/2'}`}>
-                              <div className="m-2 mx-3" {...threadHoverProps(thread.id)}>
+                              <div className="mx-3 my-1" {...threadHoverProps(thread.id)}>
                                 <CommentThreadCard
+                                  startCollapsed
                                   thread={thread}
                                   onGeneratePrompt={onGenerateThreadPrompt}
                                   onToggleThreadResolved={onToggleThreadResolved}

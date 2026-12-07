@@ -39,5 +39,5 @@ layout replaces the old one: no setting keeps the inline guide cards.
 ## Progress
 
 - [x] Guide drawer, guide threads out of the diff, Overview, keys, links.
-- [ ] Collapsed inline threads.
+- [x] Collapsed inline threads.
 - [ ] One-row header.

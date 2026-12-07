@@ -461,6 +461,10 @@ describe('navigating unseen agent replies', () => {
       });
     mount();
     await expectUnread(3);
+    // The diff shows the thread closed until it is opened.
+    fireEvent.click(
+      within(screen.getByRole('main')).getByRole('button', { name: 'Expand thread' }),
+    );
     fireEvent.click(screen.getByRole('button', { name: 'About' }));
     showInline();
     await expectUnread(3);

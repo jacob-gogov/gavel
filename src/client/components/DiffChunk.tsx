@@ -375,10 +375,11 @@ export const DiffChunk = memo(function DiffChunk({
                           }`}
                         >
                           <div
-                            className={`${layout === 'full' ? 'w-full' : 'w-1/2'} m-2 mx-4`}
+                            className={`${layout === 'full' ? 'w-full' : 'w-1/2'} mx-4 my-1`}
                             {...threadHoverProps(thread.id)}
                           >
                             <CommentThreadCard
+                              startCollapsed
                               thread={thread}
                               onGeneratePrompt={onGenerateThreadPrompt}
                               onToggleThreadResolved={onToggleThreadResolved}

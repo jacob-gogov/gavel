@@ -2293,10 +2293,18 @@ function App() {
       );
       if (!card) return;
       setThreadToReveal(null);
-      // The glow holds while a smooth scroll brings the card in, so it is still there on arrival.
-      const behavior = linkScrollBehavior();
-      const scrolling = scrollToElement(card, behavior) && behavior === 'smooth';
-      glowLinkTarget(card, scrolling ? diffScrollContainerRef.current : null);
+      // Focus opens a card the diff shows closed (CommentThreadCard's startCollapsed). Opening
+      // rewrites the card's classes, so the scroll and the ring wait a frame for it. Clearing
+      // threadToReveal above runs this effect's cleanup, so that frame is not cancelled there.
+      card.focus({ preventScroll: true });
+      requestAnimationFrame(() => {
+        // A review switch in that frame takes the card away.
+        if (!card.isConnected) return;
+        // The glow holds while a smooth scroll brings the card in, so it is still there on arrival.
+        const behavior = linkScrollBehavior();
+        const scrolling = scrollToElement(card, behavior) && behavior === 'smooth';
+        glowLinkTarget(card, scrolling ? diffScrollContainerRef.current : null);
+      });
     });
     return () => cancelAnimationFrame(frame);
   }, [threadToReveal, pendingLineJump, cursor, scrollToElement]);

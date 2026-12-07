@@ -350,6 +350,8 @@ describe('links in comments', () => {
 
   it('selects the guide step a link names, in place of a card in the diff', async () => {
     renderApp();
+    // The reviewer's thread shows closed in the diff until opened.
+    fireEvent.click(await screen.findByRole('button', { name: 'Expand thread' }));
     fireEvent.click(await screen.findByRole('link', { name: 'back to start' }));
     await waitFor(() => expect(cursorText()).toContain('new task-a'));
     const guide = screen.getByRole('region', { name: 'Guide' });
