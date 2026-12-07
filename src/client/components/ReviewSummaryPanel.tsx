@@ -22,8 +22,7 @@ const readSavedMessageWidth = (): string | undefined => {
 
 /**
  * The agent's proposal, read-only, under a notice saying when and why the agent withdrew the
- * review, if it did. App renders it at the top of the diff's scroll area, so the fields size to
- * their content and scroll away with the diff; it needs no toggle or height cap.
+ * review, if it did. The guide drawer shows it as its overview, and scrolls it when it is taller.
  */
 export function ReviewSummaryPanel({
   summary,
@@ -68,8 +67,6 @@ export function ReviewSummaryPanel({
   return (
     <section
       aria-label="Change summary"
-      // useTopVisibleFile finds the summary among the diff's files by this attribute.
-      data-review-summary=""
       className="border-b border-github-border bg-github-bg-secondary px-4 py-3"
     >
       {withdrawal && (

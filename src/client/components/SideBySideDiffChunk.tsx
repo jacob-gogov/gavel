@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useContext, useState, useEffect, useCallback, useMemo } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -19,10 +19,12 @@ import {
   type WordLevelDiffResult,
 } from '../utils/wordLevelDiff';
 import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
+import { GuideStepsContext, guideMarkFor, type GuideMark } from '../contexts/GuideStepsContext';
 
 import { CommentButton } from './CommentButton';
 import { CommentThreadCard } from './CommentThreadCard';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
+import { GuideMarkButton } from './GuideMarkButton';
 import {
   LineCommentComposer,
   isComposerFor,
@@ -174,6 +176,8 @@ interface SideBySideLineRowProps {
   highlightNewCell: boolean;
   oldSelectedStyle: string;
   newSelectedStyle: string;
+  oldGuideMark: GuideMark | undefined;
+  newGuideMark: GuideMark | undefined;
   handleRowClick: (click: {
     isShiftClick: boolean;
     target: HTMLElement;
@@ -195,6 +199,8 @@ function SideBySideLineRow({
   highlightNewCell,
   oldSelectedStyle,
   newSelectedStyle,
+  oldGuideMark,
+  newGuideMark,
   handleRowClick,
   extendDrag,
   handleLineNumberMouseDown,
@@ -268,6 +274,7 @@ function SideBySideLineRow({
         onMouseDown={(e) => handleLineNumberMouseDown(e, oldSelection)}
         className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
       >
+        {oldGuideMark && <GuideMarkButton mark={oldGuideMark} />}
         <span>{sideLine.oldLineNumber || ''}</span>
         {showOldLineActions && (
           <>
@@ -288,7 +295,7 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="old"
-        className={`w-1/2 p-0 align-top border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldMark.bar} ${oldSelectedStyle} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldMark.bar} ${oldSelectedStyle} ${oldGuideMark?.active ? 'guide-step-active' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
         title={oldMark.title}
       >
         {sideLine.oldLine && (
@@ -321,6 +328,7 @@ function SideBySideLineRow({
         onMouseDown={(e) => handleLineNumberMouseDown(e, newSelection)}
         className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
       >
+        {newGuideMark && <GuideMarkButton mark={newGuideMark} />}
         <span>{sideLine.newLineNumber || ''}</span>
         {showNewLineActions && (
           <>
@@ -339,7 +347,7 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="new"
-        className={`w-1/2 p-0 align-top ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newMark.bar} ${newSelectedStyle} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newMark.bar} ${newSelectedStyle} ${newGuideMark?.active ? 'guide-step-active' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
         title={newMark.title}
       >
         {sideLine.newLine && (
@@ -407,6 +415,7 @@ export function SideBySideDiffChunk({
     handleCommentButtonMouseDown,
     handleLineNumberMouseDown,
   } = useLineRangeDrag();
+  const guide = useContext(GuideStepsContext);
   const { hoveredThreadTarget, threadHoverProps } = useHoveredThread(threads);
 
   // Handle comment trigger from keyboard navigation
@@ -610,6 +619,8 @@ export function SideBySideDiffChunk({
                   highlightNewCell={highlightNewCell}
                   oldSelectedStyle={getSelectedLineStyle('old', sideLine)}
                   newSelectedStyle={getSelectedLineStyle('new', sideLine)}
+                  oldGuideMark={guideMarkFor(guide, filename, sideLine.oldLine, 'old')}
+                  newGuideMark={guideMarkFor(guide, filename, sideLine.newLine, 'new')}
                   handleRowClick={handleRowClick}
                   extendDrag={extendDrag}
                   handleLineNumberMouseDown={handleLineNumberMouseDown}

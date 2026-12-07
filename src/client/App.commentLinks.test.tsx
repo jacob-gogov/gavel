@@ -49,6 +49,7 @@ const thread = (
   id: string,
   side: 'old' | 'new',
   body: string,
+  origin: 'agent' | 'user' = 'agent',
   reviewName = 'task-a',
 ): DiffCommentThread => ({
   id,
@@ -61,8 +62,8 @@ const thread = (
     {
       id,
       body,
-      author: 'Agent',
-      origin: 'agent',
+      author: origin === 'agent' ? 'Agent' : 'Reviewer',
+      origin,
       createdAt: '2026-11-10T00:00:00Z',
       updatedAt: '2026-11-10T00:00:00Z',
     },
@@ -80,7 +81,8 @@ const tourStart = thread(
     '[other review](?review=task-b#file=file.txt&line=2)',
   ].join(' '),
 );
-const tourNext = thread('tour-2', 'old', 'The old line. [back to start](#thread=tour-1)');
+// The agent's note is a guide step, in the guide drawer; the reviewer's stays in the diff.
+const tourNext = thread('tour-2', 'old', 'The old line. [back to start](#thread=tour-1)', 'user');
 
 function fixture({ contextUnavailable = false, blobMissing = false } = {}) {
   vi.mocked(fetch).mockImplementation(async (input) => {
@@ -173,6 +175,9 @@ const renderApp = () =>
 const cursorText = () =>
   Array.from(document.querySelectorAll('.keyboard-cursor'), (cell) => cell.textContent).join(' ');
 const notice = () => screen.getByRole('status', { name: 'Link not followed' });
+// tour-1's links show once its step is open in the guide drawer.
+const openStartStep = async () =>
+  fireEvent.click(await screen.findByRole('button', { name: /Start here\./ }));
 const blobRequests = () =>
   vi
     .mocked(fetch)
@@ -209,6 +214,7 @@ describe('links in comments', () => {
 
   it('jumps to another comment without adding a history entry', async () => {
     renderApp();
+    await openStartStep();
     scrolled.length = 0;
     behaviors.length = 0;
     const entries = window.history.length;
@@ -259,6 +265,7 @@ describe('links in comments', () => {
     const restore = reportEveryFileVisible();
     try {
       renderApp();
+      await openStartStep();
       fireEvent.click(await screen.findByRole('link', { name: 'far' }));
       await waitFor(() => expect(cursorText()).toContain('line 40'));
     } finally {
@@ -278,6 +285,7 @@ describe('links in comments', () => {
     const restore = reportEveryFileVisible();
     try {
       renderApp();
+      await openStartStep();
       fireEvent.click(await screen.findByRole('link', { name: 'far' }));
       await waitFor(() => expect(screen.getByText('1 line outside this patch')).toBeVisible());
       await new Promise((resolve) => setTimeout(resolve, 100));
@@ -296,6 +304,7 @@ describe('links in comments', () => {
   it('says why it cannot follow a link', async () => {
     fixture({ contextUnavailable: true });
     renderApp();
+    await openStartStep();
     fireEvent.click(await screen.findByRole('link', { name: 'gone' }));
     expect(notice()).toHaveTextContent('No comment "nope" in this review.');
     // In the header's toast stack with the other toasts, not at the bottom of the window.
@@ -312,6 +321,7 @@ describe('links in comments', () => {
   it('closes the toast on Escape, unless Escape is closing the Conversation panel', async () => {
     fixture({ contextUnavailable: true });
     renderApp();
+    await openStartStep();
     fireEvent.click(await screen.findByRole('link', { name: 'gone' }));
     fireEvent.click(screen.getByRole('button', { name: 'Conversation' }));
     await screen.findByRole('dialog', { name: /Conversation/ });
@@ -324,6 +334,7 @@ describe('links in comments', () => {
 
   it('opens another named review at the linked line without adding a history entry', async () => {
     renderApp();
+    await openStartStep();
     const entries = window.history.length;
     fireEvent.click(await screen.findByRole('link', { name: 'other review' }));
     await waitFor(() =>
@@ -335,6 +346,16 @@ describe('links in comments', () => {
     expect(new URLSearchParams(window.location.search).get('review')).toBe('task-b');
     expect(window.location.hash).toBe('#file=file.txt&line=2');
     expect(window.history.length).toBe(entries);
+  });
+
+  it('selects the guide step a link names, in place of a card in the diff', async () => {
+    renderApp();
+    fireEvent.click(await screen.findByRole('link', { name: 'back to start' }));
+    await waitFor(() => expect(cursorText()).toContain('new task-a'));
+    const guide = screen.getByRole('region', { name: 'Guide' });
+    expect(within(guide).getByText('Step 1 of 1')).toBeInTheDocument();
+    expect(within(guide).getByRole('link', { name: 'next' })).toBeInTheDocument();
+    expect(document.querySelector('[data-diff-line-row] ~ tr #comment-thread-tour-1')).toBeNull();
   });
 
   it('follows a link in the change summary', async () => {

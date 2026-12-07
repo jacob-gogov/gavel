@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, memo } from 'react';
+import React, { useContext, useEffect, useMemo, memo } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -10,6 +10,7 @@ import {
   type LineSelection,
 } from '../../types/diff';
 import { DEFAULT_DIFF_VIEW_MODE } from '../../utils/diffMode';
+import { GuideStepsContext, guideMarkFor } from '../contexts/GuideStepsContext';
 import { type CursorPosition } from '../hooks/keyboardNavigation';
 import { draftKey } from '../hooks/useCommentDrafts';
 import { useLineRangeDrag } from '../hooks/useLineRangeDrag';
@@ -107,6 +108,7 @@ export const DiffChunk = memo(function DiffChunk({
     handleLineNumberMouseDown,
   } = useLineRangeDrag();
   const { hoveredThreadTarget, threadHoverProps } = useHoveredThread(threads);
+  const guide = useContext(GuideStepsContext);
 
   // Handle comment trigger from keyboard navigation
   useEffect(() => {
@@ -342,6 +344,7 @@ export const DiffChunk = memo(function DiffChunk({
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}
+                  guideMark={guideMarkFor(guide, filename, line)}
                   onClick={(e) => {
                     // Determine the side based on line type for unified mode
                     const side = line.type === 'delete' ? 'left' : 'right';

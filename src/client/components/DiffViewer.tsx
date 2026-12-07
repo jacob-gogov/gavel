@@ -9,6 +9,7 @@ import {
 } from '../../types/diff';
 import type { NamedReviewMetadata } from '../../types/review';
 import { FileLevelTokensProvider } from '../contexts/FileLevelTokensContext';
+import { isGuideThread } from '../contexts/GuideStepsContext';
 import { type CursorPosition } from '../hooks/keyboardNavigation';
 import { useLineDraftAnchors, type LineDraftAnchor } from '../hooks/useCommentDrafts';
 import { type MergedChunk } from '../hooks/useExpandedLines';
@@ -283,6 +284,9 @@ export const DiffViewer = memo(function DiffViewer({
     ],
     [threads, lineDraftAnchors, mergedChunks, pendingJump],
   );
+  // Guide threads show in the guide drawer, not as cards in the diff; their lines above still
+  // open the context around them.
+  const shownThreads = useMemo(() => threads.filter((thread) => !isGuideThread(thread)), [threads]);
   const containerRef = useRef<HTMLDivElement>(null);
   const [isVisible, setIsVisible] = useState(false);
 
@@ -438,7 +442,7 @@ export const DiffViewer = memo(function DiffViewer({
   });
   const viewerProps: DiffViewerBodyProps = {
     file,
-    threads,
+    threads: shownThreads,
     diffMode,
     syntaxTheme,
     baseCommitish,
@@ -507,7 +511,7 @@ export const DiffViewer = memo(function DiffViewer({
       {!isCollapsed && (
         <FileComments
           filePath={file.path}
-          threads={threads}
+          threads={shownThreads}
           composerOpen={fileComposerOpen}
           onCloseComposer={() => setFileComposerOpen(false)}
           onAddFileComment={onAddFileComment}

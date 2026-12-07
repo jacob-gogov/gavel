@@ -3025,129 +3025,74 @@ describe('App Component - Committed review summaries', () => {
   });
 });
 
-describe('change summary placement', () => {
-  const mockSummary = (summary: { commitMessage: string; rationale: string }) => {
-    mockFetch(mockDiffResponse);
-    const fallback = vi.mocked(global.fetch).getMockImplementation()!;
-    vi.mocked(global.fetch).mockImplementation((input, init) =>
-      String(input).startsWith('/api/review-summary')
-        ? Promise.resolve(Response.json({ ...summary, version: 1 }))
-        : fallback(input, init),
-    );
-  };
-
-  it('omits the Files changed summary row while both fields are blank', async () => {
-    mockComments = [];
-    mockFetch(mockDiffResponse);
-    renderApp();
-    await screen.findByRole('group', { name: 'Why this change' });
-    // Only a loaded blank summary counts; while loading, both fields are blank too.
-    await waitFor(() => expect(screen.queryByText('Loading…')).toBeNull());
-    expect(screen.getByText('No rationale yet')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Change summary' })).toBeNull();
-  });
-
-  // The summary sits above the files. While it is at the top of the diff and no file holds the
-  // cursor, the file list highlights its Change summary row instead of the first file.
-  it('highlights the Change summary row while the summary is at the top of the diff', async () => {
-    mockComments = [];
-    mockSummary({ commitMessage: '', rationale: 'Explain the change.' });
-    renderApp();
-    await screen.findByText('Explain the change.');
-    const main = screen.getByRole('main');
-    // The summary spans 0–200 and test.ts 224–624, inside the 0–600 view.
-    let scrollTop = 0;
-    const rect = (top: number, height: number) =>
-      ({ top, bottom: top + height, height }) as DOMRect;
-    const spy = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        if (this === main) return rect(0, 600);
-        if ('reviewSummary' in this.dataset) return rect(-scrollTop, 200);
-        if (this.dataset.filePath === 'test.ts') return rect(224 - scrollTop, 400);
-        return rect(0, 0);
-      });
-    onTestFinished(() => spy.mockRestore());
-    const scrollTo = async (top: number) => {
-      scrollTop = top;
-      fireEvent.scroll(main);
-      await act(() => new Promise<void>((resolve) => requestAnimationFrame(() => resolve())));
-    };
-    const summaryRow = screen.getByRole('button', { name: 'Change summary' });
-    const fileRow = screen.getByTitle('test.ts').closest('[data-file-row]');
-
-    await scrollTo(10);
-    expect(summaryRow).toHaveClass('file-tree-row-selected');
-    expect(fileRow).not.toHaveClass('file-tree-row-selected');
-
-    await scrollTo(300);
-    expect(summaryRow).not.toHaveClass('file-tree-row-selected');
-    expect(fileRow).toHaveClass('file-tree-row-selected');
-  });
-
-  it('jumps to the summary from the top of Files changed', async () => {
-    mockComments = [];
-    mockSummary({ commitMessage: '', rationale: 'Explain the change.' });
-    renderApp();
-    await screen.findByText('Explain the change.');
-    const main = screen.getByRole('main');
-    const scrollTo = vi.fn();
-    main.scrollTo = scrollTo as typeof main.scrollTo;
-    fireEvent.click(screen.getByRole('button', { name: 'Change summary' }));
-    // The summary is the first thing in the diff's scroll area.
-    expect(scrollTo).toHaveBeenCalledWith({ top: 0 });
-  });
-
-  it('keeps a summary jump from being undone by a file jump still in flight', async () => {
-    mockComments = [];
-    mockSummary({ commitMessage: 'feat: explain', rationale: '' });
-    renderApp();
-    await screen.findByText('feat: explain');
-    const main = screen.getByRole('main');
-    const scrollTo = vi.fn();
-    main.scrollTo = scrollTo as typeof main.scrollTo;
-    // happy-dom does no layout; place files 500px down so a file jump is distinguishable.
-    const rect = vi
-      .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
-      .mockImplementation(function (this: HTMLElement) {
-        const top = this.dataset.filePath ? 500 : 0;
-        return {
-          top,
-          bottom: top + 100,
-          left: 0,
-          right: 0,
-          width: 0,
-          height: 100,
-          x: 0,
-          y: top,
-          toJSON: () => ({}),
-        };
-      });
-    try {
-      fireEvent.click(screen.getByTitle('test.ts'));
-      fireEvent.click(screen.getByRole('button', { name: 'Change summary' }));
-      // Past the file scroll's frame retries and its 180 ms correction.
-      await act(async () => new Promise((resolve) => setTimeout(resolve, 400)));
-      expect(scrollTo).toHaveBeenLastCalledWith({ top: 0 });
-      expect(scrollTo).not.toHaveBeenCalledWith({ top: 500 });
-    } finally {
-      rect.mockRestore();
-    }
-  });
-
-  it('always shows the summary at the top of the diff’s scroll area, with no toggle', async () => {
+describe('guide drawer', () => {
+  it('shows the change summary as the guide’s overview, outside the diff', async () => {
     mockComments = [];
     mockFetch(mockDiffResponse);
     renderApp();
     const why = await screen.findByRole('group', { name: 'Why this change' });
+    expect(screen.getByRole('region', { name: 'Guide' })).toContainElement(why);
+    expect(screen.getByRole('main')).not.toContainElement(why);
+    expect(screen.queryByRole('button', { name: 'Change summary' })).toBeNull();
+  });
+
+  it('lists the agent’s notes as steps, and keeps them out of the diff', async () => {
+    const agentNote = createMockThread({
+      id: 'guide-1',
+      filePath: 'test.ts',
+      line: 2,
+      body: 'The second line starts the loop. It ends at the return.',
+      author: 'claude-code',
+    });
+    agentNote.messages[0]!.origin = 'agent';
+    mockComments = [
+      agentNote,
+      createMockThread({ id: 'mine', filePath: 'test.ts', line: 1, body: 'Why here?' }),
+    ];
+    mockFetch({
+      ...mockDiffResponse,
+      files: [
+        {
+          ...mockDiffResponse.files[0]!,
+          chunks: [
+            {
+              header: '@@ -0,0 +1,2 @@',
+              oldStart: 0,
+              oldLines: 0,
+              newStart: 1,
+              newLines: 2,
+              lines: [
+                { type: 'add', content: 'line one', newLineNumber: 1 },
+                { type: 'add', content: 'line two', newLineNumber: 2 },
+              ],
+            },
+          ],
+        },
+      ],
+    });
+    renderApp();
+    const guide = await screen.findByRole('region', { name: 'Guide' });
     const main = screen.getByRole('main');
-    expect(main).toContainElement(why);
-    expect(screen.getByTestId('review-chrome')).not.toContainElement(why);
-    expect(within(main).queryByRole('button', { name: /Change summary/ })).toBeNull();
-    // It comes before the first file, so it scrolls away with the diff.
-    const firstFile = main.querySelector('[data-file-path]');
-    expect(firstFile).not.toBeNull();
-    expect(why.compareDocumentPosition(firstFile!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await within(main).findByText('Why here?');
+    expect(within(main).queryByText(/The second line starts the loop/)).toBeNull();
+
+    fireEvent.click(
+      within(guide).getByRole('button', { name: /The second line starts the loop\./ }),
+    );
+    expect(within(guide).getByText('Step 1 of 1')).toBeInTheDocument();
+    expect(
+      within(guide).getByText('The second line starts the loop. It ends at the return.'),
+    ).toBeInTheDocument();
+    // The cursor moves to the step's line, whose gutter mark and tint show it as selected.
+    // Side by side, the cursor and the tint mark cells rather than the row.
+    await waitFor(() =>
+      expect(
+        Array.from(document.querySelectorAll('.keyboard-cursor'), (cell) => cell.textContent),
+      ).toContain('line two'),
+    );
+    const mark = within(main).getByRole('button', { name: 'Show guide step 1' });
+    expect(mark).toHaveAttribute('data-active');
+    expect(main.querySelector('.guide-step-active')).toHaveTextContent('line two');
   });
 });
 

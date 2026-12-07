@@ -1,9 +1,11 @@
 import React, { useState } from 'react';
 
 import { type DiffLine, type ExpandedLine } from '../../types/diff';
+import type { GuideMark } from '../contexts/GuideStepsContext';
 import { type DiffSegment } from '../utils/wordLevelDiff';
 
 import { CommentButton } from './CommentButton';
+import { GuideMarkButton } from './GuideMarkButton';
 import { DiffCodeLine } from './DiffCodeLine';
 import { OpenInEditorButton } from './OpenInEditorButton';
 import type { AppearanceSettings } from './SettingsModal';
@@ -21,6 +23,7 @@ interface DiffLineRowProps {
   onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
   filename?: string;
   diffSegments?: DiffSegment[];
+  guideMark?: GuideMark | undefined;
 }
 
 const getLineClass = (line: DiffLine | ExpandedLine) => {
@@ -52,6 +55,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
     onClick,
     filename,
     diffSegments,
+    guideMark,
   }) => {
     // Each row keeps its own hover state, so moving the pointer re-renders only the rows it
     // leaves and enters, not every row of a hunk that may hold thousands.
@@ -65,7 +69,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
       <tr
         id={lineId}
         data-diff-line-row="true"
-        className={`group ${getLineClass(line)} ${selectedLineStyle} ${highlightClass} cursor-pointer`}
+        className={`group ${getLineClass(line)} ${selectedLineStyle} ${highlightClass} ${guideMark?.active ? 'guide-step-active' : ''} cursor-pointer`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onMouseMove={onMouseMove}
@@ -85,6 +89,7 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
           className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showLineActions ? 'relative' : ''}`}
           onMouseDown={onLineNumberMouseDown}
         >
+          {guideMark && <GuideMarkButton mark={guideMark} />}
           <span>{line.newLineNumber || ''}</span>
           {showLineActions && (
             <>

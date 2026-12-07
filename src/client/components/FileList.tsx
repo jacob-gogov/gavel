@@ -10,7 +10,6 @@ import {
   Files,
   Search,
   MessageSquare,
-  FileQuestionMark,
   ChevronsDownUp,
   ChevronsUpDown,
 } from 'lucide-react';
@@ -37,8 +36,6 @@ interface FileListProps {
   files: DiffFile[];
   onScrollToFile: (path: string) => void;
   onScrollToFirstComment?: (path: string) => void;
-  /** Adds a Change summary row above the files that jumps to the review's summary. */
-  onScrollToSummary?: () => void;
   onFileSelected?: () => void;
   comments: CommentThread[];
   unreadUpdates: AgentUpdate[];
@@ -50,8 +47,6 @@ interface FileListProps {
   /** Files the changes-since view hides from the diff, dimmed here; a click shows them. */
   unchangedFiles?: Set<string>;
   unchangedSince?: number;
-  /** Highlights the Change summary row, as selectedFilePath highlights a file. */
-  summarySelected?: boolean;
 }
 
 interface TreeNode {
@@ -224,7 +219,6 @@ export const FileList = memo(function FileList({
   files,
   onScrollToFile,
   onScrollToFirstComment,
-  onScrollToSummary,
   onFileSelected,
   comments,
   unreadUpdates,
@@ -233,7 +227,6 @@ export const FileList = memo(function FileList({
   onToggleReviewed,
   onToggleFolderReviewed,
   selectedFilePath,
-  summarySelected = false,
   unchangedFiles,
   unchangedSince,
 }: FileListProps) {
@@ -611,24 +604,6 @@ export const FileList = memo(function FileList({
         style={stickyContainerStyle}
         ref={scrollContainerRef}
       >
-        {onScrollToSummary && (
-          <button
-            type="button"
-            className={`flex h-7 w-full items-center gap-1.5 pr-3 text-left text-xs text-github-text-primary hover:bg-github-bg-tertiary focus-visible:outline-2 focus-visible:outline-github-accent ${
-              summarySelected ? 'file-tree-row-selected' : ''
-            }`}
-            style={{ paddingLeft: getTreeRowPaddingLeft(0) }}
-            onClick={() => {
-              onScrollToSummary();
-              onFileSelected?.();
-            }}
-          >
-            {/* An empty chevron slot, so the icon and label line up with top-level folders'. */}
-            <span aria-hidden="true" className="w-[16px] shrink-0" />
-            <FileQuestionMark size={16} className="shrink-0 text-github-text-secondary" />
-            Change summary
-          </button>
-        )}
         {filteredFileTree.children?.map((child) => renderTreeNode(child))}
       </div>
     </div>

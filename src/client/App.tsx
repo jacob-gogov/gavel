@@ -51,6 +51,7 @@ import { codeInFiles } from './components/LineCommentComposer';
 import { Logo } from './components/Logo';
 import { ReloadButton } from './components/ReloadButton';
 import { ReviewSummaryPanel } from './components/ReviewSummaryPanel';
+import { GuideDrawer } from './components/GuideDrawer';
 import {
   AgentDeliveryAlert,
   AgentDeliveryStatus,
@@ -73,6 +74,7 @@ import { VerdictFollowUpNotice } from './components/VerdictFollowUpNotice';
 import { CommentLinkNotice } from './components/CommentLinkNotice';
 import { CopyFailedNotice } from './components/CopyFailedNotice';
 import { ReviewProviders } from './contexts/ReviewProviders';
+import { GuideStepsContext, isGuideThread, type GuideSteps } from './contexts/GuideStepsContext';
 import { useAppearanceSettings } from './hooks/useAppearanceSettings';
 import { filesWithDrafts, useDraftCount, type LineDraftAnchor } from './hooks/useCommentDrafts';
 import { onCopyFailure, useCopy } from './hooks/useCopy';
@@ -185,6 +187,9 @@ function getNamedReviewStorageRef(name: string): string {
   ).join('');
   return `named-review:${encoded}`;
 }
+
+// Where a selected guide step's first line lands, as a share of the diff's height from its top.
+const GUIDE_STEP_TOP_RATIO = 0.25;
 
 function App() {
   const [diffData, setDiffData] = useState<DiffResponse | null>(null);
@@ -1383,8 +1388,6 @@ function App() {
   // The file list has a Change summary row only while the summary says something. That row,
   // rather than the first file, is highlighted while the summary is at the top and no file
   // holds the cursor.
-  const hasSummary = Boolean(summary.commitMessage.trim() || summary.rationale.trim());
-  const summarySelected = hasSummary && cursorFile.path === null && topVisibleFile.summaryAtTop;
 
   // Clicking a comment puts the cursor on the comment's line, as following a link to it does.
   // It runs on <main>'s capture phase: every click first clears the cursor (handleGlobalClick,
@@ -2080,6 +2083,10 @@ function App() {
   // thread reveal scrolls its card in and rings it.
   const handleNavigateToComment = (thread: CommentThread) => {
     if (thread.scope === 'review') return;
+    if (isGuideThread(thread)) {
+      selectGuideStep(thread.id);
+      return;
+    }
     if (thread.scope === 'file') {
       if (!navigableFiles.some((file) => file.path === thread.file)) return;
       handleFileOpened(thread.file);
@@ -2169,6 +2176,60 @@ function App() {
         }))
     );
   };
+  // The guide's steps; see GuideStepsContext. A step no longer in the review shows the overview.
+  const guideSteps = useMemo(() => normalizedThreads.filter(isGuideThread), [normalizedThreads]);
+  const [selectedGuideStepId, setSelectedGuideStepId] = useState<string | null>(null);
+  const activeGuideStepId = guideSteps.some((step) => step.id === selectedGuideStepId)
+    ? selectedGuideStepId
+    : null;
+  const [guideStepToReveal, setGuideStepToReveal] = useState<string | null>(null);
+  // Selecting a step moves the cursor to its line, or opens its file, as a link to it does. A
+  // step picked in the drawer, by key, or by link also scrolls its lines to a fixed place near
+  // the top of the diff (the effect below); one picked by its gutter mark is already in view.
+  const selectGuideStep = (threadId: string | null, reveal = true) => {
+    setSelectedGuideStepId(threadId);
+    const step = guideSteps.find((candidate) => candidate.id === threadId);
+    if (!step || step.scope === 'review') return;
+    setIsCommentsListOpen(false);
+    if (step.scope === 'file') {
+      handleFileOpened(step.file);
+      return;
+    }
+    const anchor = threadLineAnchor(step);
+    if (!canShowLinkedLine(anchor)) return;
+    handleNavigateToDraftLine(anchor, 'none');
+    if (reveal) setGuideStepToReveal(step.id);
+  };
+  // The diff's gutter marks read the steps through context; a stable select keeps every hunk
+  // from re-rendering on each App render.
+  const selectGuideStepRef = useRef(selectGuideStep);
+  selectGuideStepRef.current = selectGuideStep;
+  const guideContext = useMemo<GuideSteps>(
+    () => ({
+      steps: guideSteps,
+      activeId: activeGuideStepId,
+      select: (threadId) => selectGuideStepRef.current(threadId, false),
+    }),
+    [guideSteps, activeGuideStepId],
+  );
+  // The step's lines render with the cursor's jump, which may wait for a file or its context.
+  useEffect(() => {
+    if (!guideStepToReveal || pendingLineJump) return;
+    const frame = requestAnimationFrame(() => {
+      const container = diffScrollContainerRef.current;
+      // The first mark of the selected step is its first line.
+      const mark = container?.querySelector<HTMLElement>('.guide-mark[data-active]');
+      if (!container || !mark) return;
+      setGuideStepToReveal(null);
+      const offset = mark.getBoundingClientRect().top - container.getBoundingClientRect().top;
+      container.scrollTo({
+        top: container.scrollTop + offset - container.clientHeight * GUIDE_STEP_TOP_RATIO,
+        behavior: linkScrollBehavior(),
+      });
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [guideStepToReveal, pendingLineJump, cursor]);
+
   const linkedFilePaths = useMemo(() => navigableFiles.map((file) => file.path), [navigableFiles]);
   const commentLinks = useCommentLinks({
     ready: !loading && hasLoadedComments,
@@ -2187,6 +2248,10 @@ function App() {
       handleFileOpened(filePath);
     },
     jumpToFileThread: (filePath, threadId) => {
+      if (guideSteps.some((step) => step.id === threadId)) {
+        selectGuideStep(threadId);
+        return;
+      }
       setIsCommentsListOpen(false);
       handleFileOpened(filePath);
       setThreadToReveal(threadId);
@@ -2194,6 +2259,10 @@ function App() {
     // The line's own scroll would still be animating when the card is measured, so the card
     // reveal below is this jump's only scroll.
     jumpToThread: (anchor, threadId) => {
+      if (guideSteps.some((step) => step.id === threadId)) {
+        selectGuideStep(threadId);
+        return;
+      }
       setIsCommentsListOpen(false);
       handleNavigateToDraftLine(anchor, 'none');
       setThreadToReveal(threadId);
@@ -2649,18 +2718,6 @@ function App() {
                   }
                   onScrollToFile={handleFileOpened}
                   onScrollToFirstComment={handleFirstCommentOpened}
-                  onScrollToSummary={
-                    // Nothing to jump to while both fields are blank.
-                    hasSummary
-                      ? () => {
-                          const main = diffScrollContainerRef.current;
-                          if (!main) throw new Error('The diff scroll area is not mounted');
-                          // A file click's lazy-render scroll could still land and pull the view back.
-                          cancelFileScroll();
-                          main.scrollTo({ top: 0 });
-                        }
-                      : undefined
-                  }
                   onFileSelected={isMobile ? handleMobileFileSelected : undefined}
                   comments={normalizedThreads}
                   unreadUpdates={agentUpdates}
@@ -2668,10 +2725,7 @@ function App() {
                   viewedStateReady={viewedStateReady}
                   onToggleReviewed={toggleFileReviewed}
                   onToggleFolderReviewed={toggleFolderReviewed}
-                  selectedFilePath={
-                    cursorFile.path ?? (summarySelected ? null : topVisibleFile.topFilePath)
-                  }
-                  summarySelected={summarySelected}
+                  selectedFilePath={cursorFile.path ?? topVisibleFile.topFilePath}
                   unchangedFiles={unchangedFiles}
                   unchangedSince={captureDelta.delta?.since}
                 />
@@ -2690,128 +2744,150 @@ function App() {
             />
           )}
 
-          <main
-            ref={diffScrollContainerRef}
-            className="flex-1 overflow-y-auto"
-            onClickCapture={placeCursorAtComment}
-            onScroll={(event) => {
-              reviewChrome.onScroll(event);
-              topVisibleFile.onScroll(event);
-              cursorFile.onScroll(event);
-            }}
-          >
-            {/* Here rather than in the header so the fields size to their content and scroll
-                away with the diff. */}
-            <ReviewSummaryPanel
-              summary={summary}
-              committed={!diffData.capture && diffData.targetCommitMessage !== undefined}
-              withdrawal={shownRequest?.withdrawal}
-            />
-            {captureDelta.delta && captureDelta.delta.removedPaths.length > 0 && (
-              <RemovedPathsNotice
-                paths={captureDelta.delta.removedPaths}
-                since={captureDelta.delta.since}
-              />
-            )}
-            {diffData.files.map((file, fileIndex) => {
-              const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
-              const removedHunks = deltaByPath.get(file.path)?.removedHunks ?? 0;
-              const droppedLines = deltaByPath.get(file.path)?.droppedLines ?? 0;
-              const mergedChunks = presentationChunksByPath.get(file.path) ?? EMPTY_MERGED_CHUNKS;
-              const isRendered = renderedFilePaths.has(file.path);
-              return (
-                <div
-                  key={file.path}
-                  id={getFileElementId(file.path)}
-                  data-file-path={file.path}
-                  data-rendered={isRendered ? 'true' : 'false'}
-                  ref={(node) => registerLazyFileContainer(file.path, node)}
-                  className="mb-6"
-                  // The changes-since view leaves a file with nothing new out of the diff.
-                  hidden={unchangedFiles.has(file.path)}
-                  onMouseEnter={() => {
-                    hoveredFileIndexRef.current = fileIndex;
-                  }}
-                  onMouseLeave={() => {
-                    if (hoveredFileIndexRef.current === fileIndex) {
-                      hoveredFileIndexRef.current = null;
-                    }
-                  }}
-                >
-                  {isRendered ? (
-                    <DiffViewer
-                      file={file}
-                      threads={fileThreads}
-                      diffMode={diffMode}
-                      reviewedFiles={viewedFiles}
-                      viewedStateReady={viewedStateReady}
-                      isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
-                      removedHunks={removedHunks}
-                      droppedLines={droppedLines}
-                      removedSince={captureDelta.delta?.since}
-                      onToggleReviewed={handleViewedButtonToggle}
-                      collapsedFiles={collapsedFiles}
-                      onToggleCollapsed={toggleFileCollapsed}
-                      onToggleAllCollapsed={toggleAllFilesCollapsed}
-                      onAddComment={handleAddComment}
-                      onAddFileComment={handleAddFileComment}
-                      onGenerateThreadPrompt={handleGenerateThreadPrompt}
-                      onToggleThreadResolved={handleToggleThreadResolved}
-                      onRemoveThread={removeThread}
-                      onRestoreComment={restoreComment}
-                      onReplyToThread={handleReplyToThread}
-                      onRemoveMessage={removeMessage}
-                      onUpdateMessage={updateMessage}
-                      onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
-                      onEditFile={editable ? editFile : undefined}
-                      syntaxTheme={settings.syntaxTheme}
-                      baseCommitish={diffData.baseCommitish}
-                      targetCommitish={diffData.targetCommitish}
-                      capture={diffData.capture}
-                      cursor={cursor?.fileIndex === fileIndex ? cursor : null}
-                      isFocused={cursor?.fileIndex === fileIndex}
-                      fileIndex={fileIndex}
-                      onLineClick={handleLineClick}
-                      commentTrigger={
-                        commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
-                      }
-                      onCommentTriggerHandled={handleCommentTriggerHandled}
-                      onRevealHunk={revealHunk}
-                      mergedChunks={mergedChunks}
-                      expandLines={expandLines}
-                      expandAllBetweenChunks={expandAllBetweenChunks}
-                      expandAllLines={expandAllLines}
-                      collapseExpandedLines={collapseExpandedLines}
-                      prefetchFileContent={prefetchFileContent}
-                      isExpandLoading={isExpandLoading}
-                      diffVersion={diffDataVersion}
-                      pendingJump={pendingLineJump?.filePath === file.path ? pendingLineJump : null}
-                      contextLoadFailed={hasContextLoadFailed(file)}
-                      repositoryPath={diffData.reviewContext?.repositoryPath}
-                    />
-                  ) : (
-                    <div className="bg-github-bg-secondary border border-github-border rounded-md px-4 py-3">
-                      <div className="flex items-center justify-between gap-3">
-                        <div className="min-w-0">
-                          <div className="text-xs ui-heading">Deferred Rendering</div>
-                          <div className="text-sm font-mono text-github-text-primary truncate">
-                            {renderBidiText(file.path)}
+          <GuideStepsContext.Provider value={guideContext}>
+            <div className="flex min-w-0 flex-1 flex-col">
+              <main
+                ref={diffScrollContainerRef}
+                className="min-h-0 flex-1 overflow-y-auto"
+                onClickCapture={placeCursorAtComment}
+                onScroll={(event) => {
+                  reviewChrome.onScroll(event);
+                  topVisibleFile.onScroll(event);
+                  cursorFile.onScroll(event);
+                }}
+              >
+                {captureDelta.delta && captureDelta.delta.removedPaths.length > 0 && (
+                  <RemovedPathsNotice
+                    paths={captureDelta.delta.removedPaths}
+                    since={captureDelta.delta.since}
+                  />
+                )}
+                {diffData.files.map((file, fileIndex) => {
+                  const fileThreads = threadsByFile.get(file.path) ?? EMPTY_COMMENT_THREADS;
+                  const removedHunks = deltaByPath.get(file.path)?.removedHunks ?? 0;
+                  const droppedLines = deltaByPath.get(file.path)?.droppedLines ?? 0;
+                  const mergedChunks =
+                    presentationChunksByPath.get(file.path) ?? EMPTY_MERGED_CHUNKS;
+                  const isRendered = renderedFilePaths.has(file.path);
+                  return (
+                    <div
+                      key={file.path}
+                      id={getFileElementId(file.path)}
+                      data-file-path={file.path}
+                      data-rendered={isRendered ? 'true' : 'false'}
+                      ref={(node) => registerLazyFileContainer(file.path, node)}
+                      className="mb-6"
+                      // The changes-since view leaves a file with nothing new out of the diff.
+                      hidden={unchangedFiles.has(file.path)}
+                      onMouseEnter={() => {
+                        hoveredFileIndexRef.current = fileIndex;
+                      }}
+                      onMouseLeave={() => {
+                        if (hoveredFileIndexRef.current === fileIndex) {
+                          hoveredFileIndexRef.current = null;
+                        }
+                      }}
+                    >
+                      {isRendered ? (
+                        <DiffViewer
+                          file={file}
+                          threads={fileThreads}
+                          diffMode={diffMode}
+                          reviewedFiles={viewedFiles}
+                          viewedStateReady={viewedStateReady}
+                          isChangedSinceViewed={changedSinceViewedFiles.has(file.path)}
+                          removedHunks={removedHunks}
+                          droppedLines={droppedLines}
+                          removedSince={captureDelta.delta?.since}
+                          onToggleReviewed={handleViewedButtonToggle}
+                          collapsedFiles={collapsedFiles}
+                          onToggleCollapsed={toggleFileCollapsed}
+                          onToggleAllCollapsed={toggleAllFilesCollapsed}
+                          onAddComment={handleAddComment}
+                          onAddFileComment={handleAddFileComment}
+                          onGenerateThreadPrompt={handleGenerateThreadPrompt}
+                          onToggleThreadResolved={handleToggleThreadResolved}
+                          onRemoveThread={removeThread}
+                          onRestoreComment={restoreComment}
+                          onReplyToThread={handleReplyToThread}
+                          onRemoveMessage={removeMessage}
+                          onUpdateMessage={updateMessage}
+                          onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
+                          onEditFile={editable ? editFile : undefined}
+                          syntaxTheme={settings.syntaxTheme}
+                          baseCommitish={diffData.baseCommitish}
+                          targetCommitish={diffData.targetCommitish}
+                          capture={diffData.capture}
+                          cursor={cursor?.fileIndex === fileIndex ? cursor : null}
+                          isFocused={cursor?.fileIndex === fileIndex}
+                          fileIndex={fileIndex}
+                          onLineClick={handleLineClick}
+                          commentTrigger={
+                            commentTrigger?.fileIndex === fileIndex ? commentTrigger : null
+                          }
+                          onCommentTriggerHandled={handleCommentTriggerHandled}
+                          onRevealHunk={revealHunk}
+                          mergedChunks={mergedChunks}
+                          expandLines={expandLines}
+                          expandAllBetweenChunks={expandAllBetweenChunks}
+                          expandAllLines={expandAllLines}
+                          collapseExpandedLines={collapseExpandedLines}
+                          prefetchFileContent={prefetchFileContent}
+                          isExpandLoading={isExpandLoading}
+                          diffVersion={diffDataVersion}
+                          pendingJump={
+                            pendingLineJump?.filePath === file.path ? pendingLineJump : null
+                          }
+                          contextLoadFailed={hasContextLoadFailed(file)}
+                          repositoryPath={diffData.reviewContext?.repositoryPath}
+                        />
+                      ) : (
+                        <div className="bg-github-bg-secondary border border-github-border rounded-md px-4 py-3">
+                          <div className="flex items-center justify-between gap-3">
+                            <div className="min-w-0">
+                              <div className="text-xs ui-heading">Deferred Rendering</div>
+                              <div className="text-sm font-mono text-github-text-primary truncate">
+                                {renderBidiText(file.path)}
+                              </div>
+                            </div>
+                            <button
+                              type="button"
+                              onClick={() => ensureFileRendered(file.path)}
+                              className="px-3 py-1.5 text-xs rounded border border-github-border text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary"
+                            >
+                              Load now
+                            </button>
                           </div>
                         </div>
-                        <button
-                          type="button"
-                          onClick={() => ensureFileRendered(file.path)}
-                          className="px-3 py-1.5 text-xs rounded border border-github-border text-github-text-secondary hover:text-github-text-primary hover:bg-github-bg-tertiary"
-                        >
-                          Load now
-                        </button>
-                      </div>
+                      )}
                     </div>
-                  )}
-                </div>
-              );
-            })}
-          </main>
+                  );
+                })}
+              </main>
+              <GuideDrawer
+                steps={guideSteps}
+                activeId={activeGuideStepId}
+                onSelect={selectGuideStep}
+                overview={
+                  <ReviewSummaryPanel
+                    summary={summary}
+                    committed={!diffData.capture && diffData.targetCommitMessage !== undefined}
+                    withdrawal={shownRequest?.withdrawal}
+                  />
+                }
+                cardProps={{
+                  onGeneratePrompt: handleGenerateThreadPrompt,
+                  onToggleThreadResolved: handleToggleThreadResolved,
+                  onRemoveThread: removeThread,
+                  onRestoreComment: restoreComment,
+                  onReplyToThread: handleReplyToThread,
+                  onRemoveMessage: removeMessage,
+                  onUpdateMessage: updateMessage,
+                  syntaxTheme: settings.syntaxTheme,
+                }}
+              />
+            </div>
+          </GuideStepsContext.Provider>
         </div>
 
         {isSettingsOpen && (

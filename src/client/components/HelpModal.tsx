@@ -182,6 +182,18 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
                 </kbd>
                 <span className="ui-value">Previous comment</span>
               </div>
+              <div className="flex justify-between text-sm">
+                <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">
+                  Shift+L
+                </kbd>
+                <span className="ui-value">Next guide step</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">
+                  Shift+J
+                </kbd>
+                <span className="ui-value">Previous guide step</span>
+              </div>
             </div>
           </section>
 

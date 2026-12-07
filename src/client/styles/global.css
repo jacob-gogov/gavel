@@ -420,6 +420,29 @@ tr.comment-selected td:first-child::after {
   border-left: 5px solid var(--color-diff-selected-border);
 }
 
+/* Guide steps (GuideDrawer): a bar at the right edge of the line-number gutter, against the
+   code of each step's lines, blue for the selected step, whose code also takes a blue tint. The tint is a background
+   image, so it lies over the addition and deletion colors without replacing them. */
+.guide-mark {
+  float: right;
+  width: 8px;
+  height: 20px;
+  margin-right: -8px;
+  padding: 0;
+  border: 0;
+  background: linear-gradient(to left, var(--color-github-text-muted) 3px, transparent 3px);
+  cursor: pointer;
+}
+
+.guide-mark[data-active] {
+  background: linear-gradient(to left, rgb(56 139 253) 3px, transparent 3px);
+}
+
+tr.guide-step-active > td:last-child,
+td.guide-step-active {
+  background-image: linear-gradient(rgb(56 139 253 / 0.14), rgb(56 139 253 / 0.14));
+}
+
 tr.drag-selected td {
   position: relative;
 }

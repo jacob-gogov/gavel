@@ -55,7 +55,11 @@ that supports `codex queue` on its PATH. Keep the chat open while you review.
 Type `/gavel` in Claude Code or `$gavel` in Codex. Your agent prepares the review
 and opens it in your browser:
 
-1. Read **Why this change** and follow any **Start here** link through the diff.
+1. Read the **Guide** under the diff. Its **Overview** holds **Why this change** and
+   the proposed commit message. Its steps are the agent's notes, in reading order:
+   pick one, or press Shift+L and Shift+J, to read it beside its code. The notes stay
+   out of the diff, so the code reads without breaks; a bar beside the line numbers
+   marks each step's lines. Drag the guide's top edge to resize it.
 2. Ask questions or request changes beside the code. The comment button in a
    file's header comments on the whole file. **Conversation** has a general comment
    for the open tab, and **All tabs** in the tab bar comments on every tab at once.
