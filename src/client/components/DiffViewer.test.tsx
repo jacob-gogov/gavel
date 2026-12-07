@@ -205,9 +205,10 @@ describe('DiffViewer context expansion for line drafts', () => {
     const expandAllBetweenChunks = vi.fn<ExpandAllBetweenChunks>(async () => {});
     const { container } = renderViewer(expandAllBetweenChunks, partlyExpanded);
     // Rows 0-2 are lines 1-3; row 4 is line 16.
-    const row = container.querySelectorAll('[data-diff-line-row="true"]')[4]!;
-    fireEvent.click(row);
-    fireEvent.click(row, { shiftKey: true });
+    // A click on the line number picks the line; Shift opens its comment form.
+    const lineNumber = container.querySelectorAll('[data-diff-line-row="true"]')[4]!.children[1]!;
+    fireEvent.click(lineNumber);
+    fireEvent.click(lineNumber, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'H' } });
     expect(expandAllBetweenChunks).not.toHaveBeenCalled();
   });
@@ -221,9 +222,10 @@ describe('DiffViewer context expansion for line drafts', () => {
       mergedChunks,
       onAddComment,
     );
-    const row = container.querySelectorAll('[data-diff-line-row="true"]')[4]!;
-    fireEvent.click(row);
-    fireEvent.click(row, { shiftKey: true });
+    // A click on the line number picks the line; Shift opens its comment form.
+    const lineNumber = container.querySelectorAll('[data-diff-line-row="true"]')[4]!.children[1]!;
+    fireEvent.click(lineNumber);
+    fireEvent.click(lineNumber, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Do not lose this' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     await waitFor(() => expect(onAddComment).toHaveBeenCalled());

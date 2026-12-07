@@ -158,6 +158,23 @@ describe('DiffChunk line-number selection', () => {
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 
+  // The code takes text selection as an editor does, Shift+click included.
+  it.each([
+    ['unified', 2],
+    ['split', 3],
+  ] as const)('picks no line on a click in the %s code', async (mode, column) => {
+    const { rows, onLineClick } = renderChunk(mode);
+    const code = rows[0]!.children[column]!;
+    expect(code).toHaveClass('cursor-text');
+    fireEvent.click(code);
+    fireEvent.click(rows[2]!.children[column]!, { shiftKey: true });
+    await act(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    });
+    expect(onLineClick).not.toHaveBeenCalled();
+    expect(screen.queryByRole('textbox')).toBeNull();
+  });
+
   it.each([
     ['unified', 1],
     ['split', 2],
@@ -331,8 +348,8 @@ describe('DiffChunk range comments', () => {
         fireEvent.click(rows[1]!.children[column]!, { shiftKey: true });
       } else {
         const index = side === 'old' ? 0 : 2;
-        fireEvent.click(rows[index]!);
-        fireEvent.click(rows[index + 1]!, { shiftKey: true });
+        fireEvent.click(rows[index]!.children[1]!);
+        fireEvent.click(rows[index + 1]!.children[1]!, { shiftKey: true });
       }
       expect(onLineClick).toHaveBeenCalledWith(
         0,
@@ -484,8 +501,8 @@ describe('DiffChunk range comments', () => {
     );
 
     const rows = container.querySelectorAll('[data-diff-line-row="true"]');
-    fireEvent.click(rows[0]!);
-    fireEvent.click(rows[2]!, { shiftKey: true });
+    fireEvent.click(rows[0]!.children[1]!);
+    fireEvent.click(rows[2]!.children[1]!, { shiftKey: true });
 
     fireEvent.change(screen.getByRole('textbox'), {
       target: { value: 'Please revisit this range' },
@@ -588,7 +605,7 @@ describe('DiffChunk range comments', () => {
     );
 
     const rows = container.querySelectorAll('[data-diff-line-row="true"]');
-    fireEvent.click(rows[0]!);
+    fireEvent.click(rows[0]!.children[1]!);
     fireEvent.mouseEnter(rows[2]!);
     const commentButton = screen.getByRole('button', { name: 'Add a comment' });
     fireEvent.mouseDown(commentButton, { shiftKey: true });
@@ -674,7 +691,7 @@ describe('DiffChunk comment drafts', () => {
   // single-line comment there.
   const clickLine = (container: HTMLElement, mode: 'unified' | 'split', index: number) => {
     const row = container.querySelectorAll('[data-diff-line-row="true"]')[index]!;
-    const target = mode === 'split' ? row.children[2]! : row;
+    const target = row.children[mode === 'split' ? 2 : 1]!;
     fireEvent.click(target);
     fireEvent.click(target, { shiftKey: true });
   };
@@ -775,8 +792,8 @@ describe('DiffChunk drafts across reviews', () => {
   it("shows each review's drafts only in that review", () => {
     const a = renderIn('review-a');
     const row = a.container.querySelectorAll('[data-diff-line-row="true"]')[2]!;
-    fireEvent.click(row);
-    fireEvent.click(row, { shiftKey: true });
+    fireEvent.click(row.children[1]!);
+    fireEvent.click(row.children[1]!, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'For review A' } });
     a.unmount();
 
@@ -791,8 +808,8 @@ describe('DiffChunk drafts across reviews', () => {
   it('keeps a restored or second-opened line form open after its text is cleared', () => {
     const openLine = (container: HTMLElement, index: number) => {
       const row = container.querySelectorAll('[data-diff-line-row="true"]')[index]!;
-      fireEvent.click(row);
-      fireEvent.click(row, { shiftKey: true });
+      fireEvent.click(row.children[1]!);
+      fireEvent.click(row.children[1]!, { shiftKey: true });
     };
     const first = renderIn('review-a');
     openLine(first.container, 2);
@@ -844,8 +861,8 @@ describe('DiffChunk drafts across reviews', () => {
     const expanded = chunkWith([7, 8, 9, 10, 11, 12].map(normal));
     const first = renderLines(expanded);
     const rows = first.container.querySelectorAll('[data-diff-line-row="true"]');
-    fireEvent.click(rows[0]!);
-    fireEvent.click(rows[5]!, { shiftKey: true });
+    fireEvent.click(rows[0]!.children[1]!);
+    fireEvent.click(rows[5]!.children[1]!, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Whole range' } });
     first.unmount();
 
@@ -866,8 +883,8 @@ describe('DiffChunk drafts across reviews', () => {
     const chunk = chunkWith([10, 11, 12, 13].map(normal));
     const first = renderLines(chunk);
     const rows = () => first.container.querySelectorAll('[data-diff-line-row="true"]');
-    fireEvent.click(rows()[0]!);
-    fireEvent.click(rows()[1]!, { shiftKey: true });
+    fireEvent.click(rows()[0]!.children[1]!);
+    fireEvent.click(rows()[1]!.children[1]!, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'On 10-11' } });
     first.unmount();
 
@@ -922,8 +939,8 @@ describe('DiffChunk drafts across reviews', () => {
   it('sends the code shown now when a later capture changed the line under a draft', async () => {
     const first = renderLines(chunkWith([10, 11, 12].map(normal)));
     const rows = first.container.querySelectorAll('[data-diff-line-row="true"]');
-    fireEvent.click(rows[2]!);
-    fireEvent.click(rows[2]!, { shiftKey: true });
+    fireEvent.click(rows[2]!.children[1]!);
+    fireEvent.click(rows[2]!.children[1]!, { shiftKey: true });
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'About line 12' } });
     first.unmount();
 

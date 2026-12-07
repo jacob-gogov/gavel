@@ -20,7 +20,7 @@ interface DiffLineRowProps {
   onLineNumberMouseDown: (e: React.MouseEvent<HTMLTableCellElement>) => void;
   onOpenInEditor?: () => void;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
-  onClick?: (e: React.MouseEvent<HTMLTableRowElement>) => void;
+  onClick?: (e: React.MouseEvent<HTMLTableCellElement>) => void;
   filename?: string;
   diffSegments?: DiffSegment[];
   guideMark?: GuideMark | undefined;
@@ -69,15 +69,15 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
       <tr
         id={lineId}
         data-diff-line-row="true"
-        className={`group ${getLineClass(line)} ${selectedLineStyle} ${highlightClass} ${guideMark?.active ? 'guide-step-active' : ''} cursor-pointer`}
+        className={`group ${getLineClass(line)} ${selectedLineStyle} ${highlightClass} ${guideMark?.active ? 'guide-step-active' : ''}`}
         onMouseEnter={() => setHovered(true)}
         onMouseLeave={() => setHovered(false)}
         onMouseMove={onMouseMove}
-        onClick={onClick}
       >
         <td
-          className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top"
+          className="w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top cursor-pointer"
           onMouseDown={onLineNumberMouseDown}
+          onClick={onClick}
         >
           {line.oldLineNumber || ''}
         </td>
@@ -86,8 +86,9 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
             positioned element inside the diff scroller on each scroll step, so positioning each
             row, cell, or word made long diffs scroll slowly on an iPad. */}
         <td
-          className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showLineActions ? 'relative' : ''}`}
+          className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${showLineActions ? 'relative' : ''}`}
           onMouseDown={onLineNumberMouseDown}
+          onClick={onClick}
         >
           {guideMark && <GuideMarkButton mark={guideMark} />}
           <span>{line.newLineNumber || ''}</span>
@@ -98,7 +99,8 @@ export const DiffLineRow: React.FC<DiffLineRowProps> = React.memo(
             </>
           )}
         </td>
-        <td className="p-0 w-full align-top">
+        {/* The code takes text selection as an editor does; the line numbers pick lines. */}
+        <td className="p-0 w-full align-top cursor-text">
           <DiffCodeLine
             line={line}
             syntaxTheme={syntaxTheme}

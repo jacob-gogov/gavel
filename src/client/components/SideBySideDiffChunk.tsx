@@ -117,7 +117,8 @@ const getClickedLineTarget = (
   target: HTMLElement,
   sideLine: SideBySideLine,
 ): ClickedLineTarget | null => {
-  const isInOldSide = target.closest('td:nth-child(1)') || target.closest('td:nth-child(2)');
+  // Only a line number picks its line: a click in the code is the reader selecting text.
+  const isInOldSide = target.closest('td:nth-child(1)');
   if (isInOldSide) {
     if (
       !sideLine.oldLineNumber ||
@@ -136,7 +137,7 @@ const getClickedLineTarget = (
     };
   }
 
-  const isInNewSide = target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
+  const isInNewSide = target.closest('td:nth-child(3)');
   if (!isInNewSide) return null;
 
   if (
@@ -248,7 +249,7 @@ function SideBySideLineRow({
   return (
     <tr
       data-diff-line-row="true"
-      className="group cursor-pointer"
+      className="group"
       onClick={(e) => {
         const target = e.target;
         if (!(target instanceof HTMLElement)) return;
@@ -272,7 +273,7 @@ function SideBySideLineRow({
       <td
         id={oldLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, oldSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
       >
         {oldGuideMark && <GuideMarkButton mark={oldGuideMark} />}
         <span>{sideLine.oldLineNumber || ''}</span>
@@ -295,7 +296,7 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="old"
-        className={`w-1/2 p-0 align-top border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldMark.bar} ${oldSelectedStyle} ${oldGuideMark?.active ? 'guide-step-active' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top cursor-text border-r border-github-border ${getSideBySideLineClass(sideLine.oldLine, isExpandedLine(sideLine.oldLine))} ${oldMark.bar} ${oldSelectedStyle} ${oldGuideMark?.active ? 'guide-step-active' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
         title={oldMark.title}
       >
         {sideLine.oldLine && (
@@ -326,7 +327,7 @@ function SideBySideLineRow({
       <td
         id={newLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, newSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
       >
         {newGuideMark && <GuideMarkButton mark={newGuideMark} />}
         <span>{sideLine.newLineNumber || ''}</span>
@@ -347,7 +348,7 @@ function SideBySideLineRow({
       </td>
       <td
         data-diff-side="new"
-        className={`w-1/2 p-0 align-top ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newMark.bar} ${newSelectedStyle} ${newGuideMark?.active ? 'guide-step-active' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-1/2 p-0 align-top cursor-text ${getSideBySideLineClass(sideLine.newLine, isExpandedLine(sideLine.newLine))} ${newMark.bar} ${newSelectedStyle} ${newGuideMark?.active ? 'guide-step-active' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
         title={newMark.title}
       >
         {sideLine.newLine && (
