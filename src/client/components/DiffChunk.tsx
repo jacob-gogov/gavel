@@ -70,7 +70,6 @@ interface DiffChunkProps {
   } | null;
   onCommentTriggerHandled?: () => void;
   filename: string;
-  onOpenInEditor?: (filePath: string, lineNumber: number) => void;
 }
 
 export const DiffChunk = memo(function DiffChunk({
@@ -94,7 +93,6 @@ export const DiffChunk = memo(function DiffChunk({
   commentTrigger,
   onCommentTriggerHandled,
   filename,
-  onOpenInEditor,
 }: DiffChunkProps) {
   const {
     dragRange,
@@ -104,7 +102,6 @@ export const DiffChunk = memo(function DiffChunk({
     closeComposer,
     setSelectionAnchor,
     openShiftClickComment,
-    handleCommentButtonMouseDown,
     handleLineNumberMouseDown,
   } = useLineRangeDrag();
   const { hoveredThreadTarget, threadHoverProps } = useHoveredThread(threads);
@@ -277,7 +274,6 @@ export const DiffChunk = memo(function DiffChunk({
         onReplyToThread={onReplyToThread}
         onRemoveMessage={onRemoveMessage}
         onUpdateMessage={onUpdateMessage}
-        onOpenInEditor={onOpenInEditor}
         syntaxTheme={syntaxTheme}
         cursor={cursor}
         fileIndex={fileIndex}
@@ -328,19 +324,7 @@ export const DiffChunk = memo(function DiffChunk({
                       : '')
                   }
                   onMouseMove={() => extendDrag(line)}
-                  onCommentButtonMouseDown={(e) => handleCommentButtonMouseDown(e, selection)}
                   onLineNumberMouseDown={(e) => handleLineNumberMouseDown(e, selection)}
-                  onOpenInEditor={
-                    onOpenInEditor &&
-                    line.type !== 'delete' &&
-                    (line.newLineNumber || line.oldLineNumber)
-                      ? () => {
-                          const lineNumber = line.newLineNumber || line.oldLineNumber;
-                          if (!lineNumber) return;
-                          onOpenInEditor(filename, lineNumber);
-                        }
-                      : undefined
-                  }
                   syntaxTheme={syntaxTheme}
                   filename={filename}
                   diffSegments={wordLevelDiffMap.get(index)}

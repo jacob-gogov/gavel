@@ -1270,11 +1270,7 @@ describe('App Component - Editor launch', () => {
         </HotkeysProvider>,
       );
     }
-    fireEvent.mouseEnter(container.querySelector('[data-diff-line-row="true"]')!.children[2]!);
-    await waitFor(() => {
-      expect(container.querySelector('button[title="Open in editor"]')).not.toBeNull();
-    });
-    fireEvent.click(container.querySelector('button[title="Open in editor"]')!);
+    fireEvent.click(await screen.findByRole('button', { name: 'Open file in editor' }));
 
     await waitFor(() => {
       expect(global.fetch).toHaveBeenCalledWith(

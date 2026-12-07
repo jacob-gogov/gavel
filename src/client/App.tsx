@@ -2352,16 +2352,10 @@ function App() {
     setPendingLineJump(null);
     setThreadToReveal(null);
 
-    // Check if clicking on a comment button
+    // Close empty comment forms, except for a Shift+click that extends a line range.
     const target = e.target as HTMLElement;
-    const isCommentButton = target.closest('[data-comment-button="true"]');
-    const isOpenInEditorButton = target.closest('[data-open-in-editor-button="true"]');
     const isShiftRangeClick = e.shiftKey && target.closest('[data-diff-line-row="true"]');
-
-    // Close empty comment forms (unless clicking on a comment button)
-    if (!isCommentButton && !isOpenInEditorButton && !isShiftRangeClick) {
-      resetEmptyCommentFormsOutside(target);
-    }
+    if (!isShiftRangeClick) resetEmptyCommentFormsOutside(target);
   };
 
   if (loading) {

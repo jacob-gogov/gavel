@@ -9,11 +9,11 @@ interface LineDrag {
   side: DiffSide;
   startLine: number;
   endLine: number;
-  fromLineNumber: boolean;
 }
 
-// How a diff chunk picks the lines of a comment: dragging, Shift-clicking from the
-// last clicked line, and which comment form that selection opened.
+// How a diff chunk picks the lines of a comment from its line numbers: a click opens a form on
+// one line, a drag or a Shift+click from the last clicked line on a range. It also tracks which
+// comment form that selection opened.
 export function useLineRangeDrag() {
   const [drag, setDrag] = useState<LineDrag | null>(null);
   const [commentingLine, setCommentingLine] = useState<LineTarget | null>(null);
@@ -49,36 +49,16 @@ export function useLineRangeDrag() {
     setSelectionAnchor(selection);
   };
 
-  const startDrag = (selection: LineSelection, fromLineNumber: boolean) => {
-    setSelectionAnchor(selection);
-    setDrag({
-      side: selection.side,
-      startLine: selection.lineNumber,
-      endLine: selection.lineNumber,
-      fromLineNumber,
-    });
-  };
-
-  const handleCommentButtonMouseDown = (e: MouseEvent, selection: LineSelection | null) => {
-    e.stopPropagation();
-    if (e.shiftKey) {
-      e.preventDefault();
-    }
-    if (!selection) return;
-
-    if (e.shiftKey) {
-      openShiftClickComment(selection);
-      return;
-    }
-
-    startDrag(selection, false);
-  };
-
   const handleLineNumberMouseDown = (e: MouseEvent, selection: LineSelection | null) => {
     // The row's click handles Shift, and needs the earlier anchor left in place. A
     // right press, or Ctrl on macOS, opens the context menu, which can swallow mouseup.
     if (selection && e.button === 0 && !e.ctrlKey && !e.shiftKey) {
-      startDrag(selection, true);
+      setSelectionAnchor(selection);
+      setDrag({
+        side: selection.side,
+        startLine: selection.lineNumber,
+        endLine: selection.lineNumber,
+      });
     }
   };
 
@@ -106,11 +86,7 @@ export function useLineRangeDrag() {
       setTimeout(() => {
         const min = Math.min(drag.startLine, drag.endLine);
         const max = Math.max(drag.startLine, drag.endLine);
-        // A line number pressed and released in place is a click, which moves the
-        // cursor; the comment button opens a form even without a drag.
-        if (min !== max || !drag.fromLineNumber) {
-          toggleComposer(drag.side, min === max ? min : [min, max]);
-        }
+        toggleComposer(drag.side, min === max ? min : [min, max]);
         setDrag(null);
       }, 0);
     };
@@ -123,7 +99,7 @@ export function useLineRangeDrag() {
 
   return {
     // A press on a line number is not a drag until it reaches another line.
-    isDragging: drag !== null && (!drag.fromLineNumber || drag.startLine !== drag.endLine),
+    isDragging: drag !== null && drag.startLine !== drag.endLine,
     dragRange: drag && {
       side: drag.side,
       min: Math.min(drag.startLine, drag.endLine),
@@ -135,7 +111,6 @@ export function useLineRangeDrag() {
     closeComposer,
     setSelectionAnchor,
     openShiftClickComment,
-    handleCommentButtonMouseDown,
     handleLineNumberMouseDown,
   };
 }

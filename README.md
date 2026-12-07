@@ -60,9 +60,10 @@ and opens it in your browser:
    pick one, or press Shift+L and Shift+J, to read it beside its code. The notes stay
    out of the diff, so the code reads without breaks; a bar beside the line numbers
    marks each step's lines. Drag the guide's top edge to resize it.
-2. Ask questions or request changes beside the code. Your comments show as one
-   line in the diff; click one to open its thread. The comment button in a file's
-   header comments on the whole file. **Conversation** has a general comment for the
+2. Ask questions or request changes beside the code. Click a line number to comment
+   on that line, or drag across line numbers to comment on a range. Your comments
+   show as one line in the diff; click one to open its thread. The comment button in
+   a file's header comments on the whole file. **Conversation** has a general comment for the
    open review. The review menu in the header names the open review, switches to the
    others on the server, and holds **All tabs**, which comments on every review at
    once. The agent replies in the same threads. **Conversation** gathers discussions

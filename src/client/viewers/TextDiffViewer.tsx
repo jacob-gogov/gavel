@@ -34,7 +34,6 @@ export function TextDiffViewer({
   onUpdateMessage,
 
   onLineClick,
-  onOpenInEditor,
   commentTrigger,
   onCommentTriggerHandled,
   onRevealHunk,
@@ -186,7 +185,6 @@ export function TextDiffViewer({
                     onReplyToThread={onReplyToThread}
                     onRemoveMessage={onRemoveMessage}
                     onUpdateMessage={onUpdateMessage}
-                    onOpenInEditor={onOpenInEditor}
                     mode={diffMode}
                     syntaxTheme={syntaxTheme}
                     cursor={cursor && cursor.chunkIndex === mergedIndex ? cursor : null}

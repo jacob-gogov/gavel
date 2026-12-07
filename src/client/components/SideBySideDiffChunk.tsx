@@ -1,4 +1,4 @@
-import React, { useContext, useState, useEffect, useCallback, useMemo } from 'react';
+import React, { useContext, useEffect, useCallback, useMemo } from 'react';
 
 import {
   type DiffChunk as DiffChunkType,
@@ -21,7 +21,6 @@ import {
 import { useFileLevelTokensLookup } from '../contexts/FileLevelTokensContext';
 import { GuideStepsContext, guideMarkFor, type GuideMark } from '../contexts/GuideStepsContext';
 
-import { CommentButton } from './CommentButton';
 import { CommentThreadCard } from './CommentThreadCard';
 import { EnhancedPrismSyntaxHighlighter } from './EnhancedPrismSyntaxHighlighter';
 import { GuideMarkButton } from './GuideMarkButton';
@@ -34,7 +33,6 @@ import {
   useChunkComposers,
   useHoveredThread,
 } from './LineCommentComposer';
-import { OpenInEditorButton } from './OpenInEditorButton';
 import type { AppearanceSettings } from './SettingsModal';
 import { WordLevelDiffHighlighter } from './WordLevelDiffHighlighter';
 
@@ -72,7 +70,6 @@ interface SideBySideDiffChunkProps {
   } | null;
   onCommentTriggerHandled?: () => void;
   filename: string;
-  onOpenInEditor?: (filePath: string, lineNumber: number) => void;
 }
 
 interface SideBySideLine {
@@ -186,8 +183,6 @@ interface SideBySideLineRowProps {
   }) => void;
   extendDrag: (line: SideBySideLine) => void;
   handleLineNumberMouseDown: (e: React.MouseEvent, selection: LineSelection | null) => void;
-  handleCommentButtonMouseDown: (e: React.MouseEvent, selection: LineSelection | null) => void;
-  onOpenInEditor: ((filePath: string, lineNumber: number) => void) | undefined;
   filename: string;
   syntaxTheme: AppearanceSettings['syntaxTheme'] | undefined;
 }
@@ -205,20 +200,13 @@ function SideBySideLineRow({
   handleRowClick,
   extendDrag,
   handleLineNumberMouseDown,
-  handleCommentButtonMouseDown,
-  onOpenInEditor,
   filename,
   syntaxTheme,
 }: SideBySideLineRowProps) {
   const { getOldTokens, getNewTokens } = useFileLevelTokensLookup();
-  // Each row keeps its own hover state, so moving the pointer re-renders only the rows it
-  // leaves and enters, not every row of a hunk that may hold thousands.
-  const [hoveredSide, setHoveredSide] = useState<DiffSide | null>(null);
   const cellHighlightClass = 'keyboard-cursor';
-  // A line-number cell is positioned only while it holds the line buttons, and a code
-  // cell only while getSelectedLineStyle draws its overlay; see DiffLineRow for why.
-  const showOldLineActions = hoveredSide === 'old';
-  const showNewLineActions = hoveredSide === 'new';
+  // A code cell is positioned only while getSelectedLineStyle draws its overlay; see
+  // DiffLineRow for why.
   const oldMark = sinceMark(sideLine.oldLine);
   const newMark = sinceMark(sideLine.newLine);
   const oldSelection = sideLine.oldLineNumber
@@ -233,19 +221,6 @@ function SideBySideLineRow({
         lineNumber: sideLine.newLineNumber,
       }
     : null;
-  // The pointer is on a side while it is over that side's line-number or code cell.
-  const updateHoveredSide = (e: React.MouseEvent) => {
-    const target = e.target;
-    if (!(target instanceof HTMLElement)) return;
-    const isInOldSide = target.closest('td:nth-child(1)') || target.closest('td:nth-child(2)');
-    const isInNewSide = target.closest('td:nth-child(3)') || target.closest('td:nth-child(4)');
-    if (isInOldSide && sideLine.oldLineNumber) {
-      setHoveredSide('old');
-    } else if (isInNewSide && sideLine.newLineNumber) {
-      setHoveredSide('new');
-    }
-  };
-
   return (
     <tr
       data-diff-line-row="true"
@@ -262,37 +237,16 @@ function SideBySideLineRow({
           sideLine,
         });
       }}
-      onMouseEnter={updateHoveredSide}
-      onMouseMove={(e) => {
-        updateHoveredSide(e);
-        extendDrag(sideLine);
-      }}
-      onMouseLeave={() => setHoveredSide(null)}
+      onMouseMove={() => extendDrag(sideLine)}
     >
       {/* Old side */}
       <td
         id={oldLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, oldSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${showOldLineActions ? 'relative' : ''} ${highlightOldCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${highlightOldCell ? cellHighlightClass : ''}`}
       >
         {oldGuideMark && <GuideMarkButton mark={oldGuideMark} />}
         <span>{sideLine.oldLineNumber || ''}</span>
-        {showOldLineActions && (
-          <>
-            {onOpenInEditor &&
-              sideLine.oldLine?.type !== 'delete' &&
-              sideLine.newLineNumber !== undefined && (
-                <OpenInEditorButton
-                  onClick={() => {
-                    const lineNumber = sideLine.newLineNumber;
-                    if (lineNumber === undefined) return;
-                    onOpenInEditor(filename, lineNumber);
-                  }}
-                />
-              )}
-            <CommentButton onMouseDown={(e) => handleCommentButtonMouseDown(e, oldSelection)} />
-          </>
-        )}
       </td>
       <td
         data-diff-side="old"
@@ -327,24 +281,10 @@ function SideBySideLineRow({
       <td
         id={newLineNavId}
         onMouseDown={(e) => handleLineNumberMouseDown(e, newSelection)}
-        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${showNewLineActions ? 'relative' : ''} ${highlightNewCell ? cellHighlightClass : ''}`}
+        className={`w-[var(--line-number-width)] min-w-[var(--line-number-width)] max-w-[var(--line-number-width)] px-2 text-right text-github-text-muted bg-github-bg-secondary border-r border-github-border select-none align-top overflow-visible cursor-pointer ${highlightNewCell ? cellHighlightClass : ''}`}
       >
         {newGuideMark && <GuideMarkButton mark={newGuideMark} />}
         <span>{sideLine.newLineNumber || ''}</span>
-        {showNewLineActions && (
-          <>
-            {onOpenInEditor && sideLine.newLineNumber !== undefined && (
-              <OpenInEditorButton
-                onClick={() => {
-                  const lineNumber = sideLine.newLineNumber;
-                  if (lineNumber === undefined) return;
-                  onOpenInEditor(filename, lineNumber);
-                }}
-              />
-            )}
-            <CommentButton onMouseDown={(e) => handleCommentButtonMouseDown(e, newSelection)} />
-          </>
-        )}
       </td>
       <td
         data-diff-side="new"
@@ -402,7 +342,6 @@ export function SideBySideDiffChunk({
   commentTrigger,
   onCommentTriggerHandled,
   filename,
-  onOpenInEditor,
 }: SideBySideDiffChunkProps) {
   const {
     isDragging,
@@ -413,7 +352,6 @@ export function SideBySideDiffChunk({
     closeComposer,
     setSelectionAnchor,
     openShiftClickComment,
-    handleCommentButtonMouseDown,
     handleLineNumberMouseDown,
   } = useLineRangeDrag();
   const guide = useContext(GuideStepsContext);
@@ -625,8 +563,6 @@ export function SideBySideDiffChunk({
                   handleRowClick={handleRowClick}
                   extendDrag={extendDrag}
                   handleLineNumberMouseDown={handleLineNumberMouseDown}
-                  handleCommentButtonMouseDown={handleCommentButtonMouseDown}
-                  onOpenInEditor={onOpenInEditor}
                   filename={filename}
                   syntaxTheme={syntaxTheme}
                 />

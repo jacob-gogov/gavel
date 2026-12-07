@@ -464,7 +464,6 @@ export const DiffViewer = memo(function DiffViewer({
     onRemoveMessage,
     onUpdateMessage,
 
-    onOpenInEditor,
     onLineClick,
     commentTrigger,
     onCommentTriggerHandled,
