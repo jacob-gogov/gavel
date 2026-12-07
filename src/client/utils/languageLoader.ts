@@ -1,3 +1,6 @@
+import Prism from './prism';
+import { prismaPrismGrammar } from './prismaLanguage';
+
 const loaded: Record<string, Promise<void>> = {};
 
 /**
@@ -48,6 +51,10 @@ export function loadPrismLanguage(lang: string): Promise<void> {
       // Svelte grammar ships as a third-party plugin (not in prismjs core);
       // it extends markup and embeds js/css, all available by default.
       svelte: () => import('prism-svelte'),
+      // Prism ships no Prisma grammar, so gavel defines its own.
+      prisma: async () => {
+        Prism.languages.prisma = prismaPrismGrammar;
+      },
     };
 
     const importFn = languageImports[lang];

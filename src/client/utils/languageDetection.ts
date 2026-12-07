@@ -61,6 +61,7 @@ const DIFF_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   graphql: 'graphql',
   gql: 'graphql',
   graphqls: 'graphql',
+  prisma: 'prisma',
 };
 
 // Prism syntax highlighting: use Prism language IDs (e.g. tsx -> tsx, scss -> css).
@@ -145,6 +146,7 @@ const PRISM_EXTENSION_LANGUAGE_MAP: Record<string, string> = {
   graphql: 'graphql',
   gql: 'graphql',
   graphqls: 'graphql',
+  prisma: 'prisma',
 };
 
 const PRISM_FILENAME_LANGUAGE_MAP: Record<string, string> = {
@@ -174,6 +176,8 @@ export function getPrismLanguageFromFilename(filename: string): string {
   const basename = getFileName(filename).toLowerCase();
   const special = PRISM_FILENAME_LANGUAGE_MAP[basename];
   if (special) return special;
+  // .env.example, .env.local, and the other variants of .env.
+  if (basename.startsWith('.env.')) return 'bash';
   return (
     getLanguageFromExtension(getFileExtension(filename), PRISM_EXTENSION_LANGUAGE_MAP) || 'text'
   );

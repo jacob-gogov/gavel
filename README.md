@@ -110,7 +110,9 @@ repository:
 The editor shows the full file on disk, full screen. Bars in the gutter mark the
 lines that differ from the diff's old side: green for added lines, blue for
 changed lines, and a red mark where lines were deleted. It uses the syntax theme,
-code font, and font size from Settings. Hover, completion, signature
+code font, and font size from Settings. It highlights TypeScript, JavaScript,
+Prisma, Ruby, PHP, JSON, SQL, YAML, Dart, shell and `.env` files, CSS, SCSS,
+Dockerfile, Terraform, HTML, and Markdown. Hover, completion, signature
 help, go to definition, and type errors come from the language server. Cmd+S
 saves, and Cmd+Enter saves and closes. Escape closes, and asks first when you
 have unsaved changes.

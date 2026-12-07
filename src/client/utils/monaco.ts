@@ -4,6 +4,7 @@ import type { LspCompletionItem, LspHover, LspLocation, LspSignatureHelp } from 
 
 import { getResolvedTheme } from './appearanceTheme';
 import { fetchWorkingFile, lspRequest } from './lsp';
+import { registerPrismaMonaco } from './prismaLanguage';
 import { getSyntaxTheme } from './syntaxThemes';
 
 export type MonacoApi = typeof Monaco;
@@ -190,17 +191,66 @@ export interface EditorAppearance {
 }
 
 /**
- * The token types of Monaco's TypeScript and JavaScript tokenizers, each with the Prism token
- * types that color the same text in the diff; the first one the Prism theme styles wins.
+ * The token types of the Monaco tokenizers gavel loads, each with the Prism token types that
+ * color the same text in the diff; the first one the Prism theme styles wins.
  */
 const TOKEN_TYPES: [string, string[]][] = [
   ['comment', ['comment']],
   ['keyword', ['keyword']],
   ['string', ['string']],
+  ['string.key.json', ['property']],
   ['number', ['number']],
   ['regexp', ['regex', 'string']],
   ['type', ['class-name', 'builtin']],
   ['delimiter', ['punctuation']],
+  ['operator', ['operator']],
+  ['tag', ['tag']],
+  ['metatag', ['tag', 'keyword']],
+  ['attribute.name', ['attr-name', 'property']],
+  ['attribute.value', ['attr-value', 'string']],
+  ['variable', ['variable', 'property']],
+  ['predefined', ['function', 'builtin']],
+  ['annotation', ['function']],
+  ['key', ['property']],
+  ['string.key', ['property']],
+  ['constant', ['constant', 'boolean']],
+];
+
+/**
+ * The language-specific tokens that Monaco's own themes color, such as `string.value.json`. The
+ * most specific rule wins in Monaco, so each of these takes the color of the type it starts with.
+ */
+const BASE_THEME_TOKENS = [
+  'attribute.value.hex.css',
+  'attribute.value.html',
+  'attribute.value.number',
+  'attribute.value.number.css',
+  'attribute.value.unit',
+  'attribute.value.unit.css',
+  'attribute.value.xml',
+  'delimiter.html',
+  'delimiter.xml',
+  'keyword.flow',
+  'keyword.flow.scss',
+  'keyword.json',
+  'metatag.content.html',
+  'metatag.html',
+  'metatag.php',
+  'metatag.xml',
+  'number.hex',
+  'operator.scss',
+  'operator.sql',
+  'operator.swift',
+  'predefined.sql',
+  'string.html',
+  'string.sql',
+  'string.value',
+  'string.value.json',
+  'string.yaml',
+  'tag.class.pug',
+  'tag.id.pug',
+  'variable.parameter',
+  'variable.predefined',
 ];
 
 let colorContext: CanvasRenderingContext2D | undefined;
@@ -235,7 +285,7 @@ export function editorAppearance(api: MonacoApi, appearance: EditorAppearance) {
     prismTypes
       .map((type) => prism.styles.find((entry) => !entry.languages && entry.types.includes(type)))
       .find((entry) => entry?.style.color)?.style;
-  const rules = TOKEN_TYPES.flatMap(([token, prismTypes]) => {
+  const typeRules = TOKEN_TYPES.flatMap(([token, prismTypes]) => {
     const style = styleOf(prismTypes);
     if (!style?.color) return [];
     return [
@@ -246,6 +296,13 @@ export function editorAppearance(api: MonacoApi, appearance: EditorAppearance) {
       },
     ];
   });
+  const baseRules = BASE_THEME_TOKENS.flatMap((token) => {
+    const general = typeRules
+      .filter((rule) => token.startsWith(`${rule.token}.`))
+      .sort((a, b) => b.token.length - a.token.length)[0];
+    return general ? [{ ...general, token }] : [];
+  });
+  const rules = [...typeRules, ...baseRules];
   // Monaco colors brackets by depth; the diff gives them the punctuation color at every depth.
   const bracket = hexColor(styleOf(['punctuation'])?.color ?? prism.plain.color!);
   const bracketColors = Object.fromEntries(
@@ -289,22 +346,48 @@ export function editorAppearance(api: MonacoApi, appearance: EditorAppearance) {
 }
 
 /**
- * Monaco with TypeScript and JavaScript highlighting, loaded on first use so the first page load
- * does not carry it. Monaco's own TypeScript worker is left out: it knows nothing of the
- * project, so it reports false errors. Hover, definitions, and references come from gavel's
- * language server.
+ * Monaco with highlighting for the languages of the reviewed repositories, loaded on first use
+ * so the first page load does not carry it. Each language's grammar loads when a file needs it.
+ * Monaco's own TypeScript worker is left out: it knows nothing of the project, so it reports
+ * false errors. Hover, definitions, and references come from gavel's language server.
  */
 export function loadMonaco(): Promise<MonacoApi> {
   loading ??= (async () => {
-    const [monaco, { default: EditorWorker }] = await Promise.all([
+    const [monaco, { default: EditorWorker }, { default: JsonWorker }, json] = await Promise.all([
       import('monaco-editor/editor/editor.api'),
       import('monaco-editor/editor/editor.worker?worker'),
+      import('monaco-editor/languages/features/json/json.worker?worker'),
+      import('monaco-editor/languages/features/json/register'),
       // The editor API alone has no hover, go to definition, references, or find.
       import('monaco-editor/features/register.all'),
       import('monaco-editor/languages/definitions/typescript/register'),
       import('monaco-editor/languages/definitions/javascript/register'),
+      import('monaco-editor/languages/definitions/ruby/register'),
+      import('monaco-editor/languages/definitions/php/register'),
+      import('monaco-editor/languages/definitions/sql/register'),
+      import('monaco-editor/languages/definitions/yaml/register'),
+      import('monaco-editor/languages/definitions/dart/register'),
+      import('monaco-editor/languages/definitions/shell/register'),
+      import('monaco-editor/languages/definitions/css/register'),
+      import('monaco-editor/languages/definitions/scss/register'),
+      import('monaco-editor/languages/definitions/dockerfile/register'),
+      import('monaco-editor/languages/definitions/hcl/register'),
+      import('monaco-editor/languages/definitions/html/register'),
+      import('monaco-editor/languages/definitions/markdown/register'),
     ]);
-    self.MonacoEnvironment = { getWorker: () => new EditorWorker() };
+    self.MonacoEnvironment = {
+      getWorker: (_, label) => (label === 'json' ? new JsonWorker() : new EditorWorker()),
+    };
+    // tsconfig.json and editor settings files hold comments and trailing commas.
+    json.jsonDefaults.setDiagnosticsOptions({
+      validate: true,
+      allowComments: true,
+      comments: 'ignore',
+      trailingCommas: 'ignore',
+    });
+    // .env, .env.example, and .env.local read as shell, as in the diff.
+    monaco.languages.register({ id: 'shell', filenames: ['.env'], filenamePatterns: ['.env.*'] });
+    registerPrismaMonaco(monaco);
     registerProviders(monaco);
     return monaco;
   })();

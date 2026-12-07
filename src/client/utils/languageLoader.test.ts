@@ -45,6 +45,8 @@ const FILENAMES = [
   'Makefile',
   '.gitignore',
   '.env',
+  '.env.example',
+  'schema.prisma',
   'site.conf',
   'setup.ini',
   'Cargo.toml',
