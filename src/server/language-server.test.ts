@@ -61,4 +61,13 @@ describe('LanguageServer', () => {
       endColumn: column + 'greet'.length,
     });
   }, 60_000);
+
+  it('reports the type errors of the content it is given', async () => {
+    const broken = MAIN.replace("greet('you')", 'greet(42)');
+    const diagnostics = await server.diagnostics('main.ts', broken);
+    expect(diagnostics).toEqual([
+      expect.objectContaining({ line: 3, severity: 1, message: expect.stringContaining('number') }),
+    ]);
+    expect(await server.diagnostics('main.ts', MAIN)).toEqual([]);
+  }, 60_000);
 });

@@ -44,6 +44,17 @@ interface RpcMessage {
   error?: { message: string };
 }
 
+/** A diagnostic as tsserver's diagnostics requests return it: 1-based lines and offsets. */
+interface TsDiagnostic {
+  start: { line: number; offset: number };
+  end: { line: number; offset: number };
+  text: string;
+  code?: number;
+  category: string;
+}
+
+const DIAGNOSTIC_SEVERITY: Record<string, number> = { error: 1, warning: 2, suggestion: 4 };
+
 interface RawRange {
   start: { line: number; character: number };
   end: { line: number; character: number };
@@ -86,7 +97,6 @@ export class LanguageServer {
   private nextId = 1;
   private readonly pending = new Map<number, Pending>();
   private readonly documents = new Map<string, { version: number; digest: string }>();
-  private readonly diagnosticsByPath = new Map<string, LspDiagnostic[]>();
   private buffer = Buffer.alloc(0);
   private closed = false;
 
@@ -165,10 +175,36 @@ export class LanguageServer {
   }
 
   /** The last diagnostics the server published for the file, after opening it with `content`. */
+  /**
+   * The syntax and type errors of `content`. The server's published diagnostics name no document
+   * version, so a late publish for older content could pass for this content's; tsserver's
+   * synchronous requests answer for the content just sent.
+   */
   async diagnostics(path: string, content: string): Promise<LspDiagnostic[]> {
     await this.start();
     this.sync(path, content);
-    return this.diagnosticsByPath.get(path) ?? [];
+    const file = this.uri(path);
+    const results = await Promise.all(
+      ['syntacticDiagnosticsSync', 'semanticDiagnosticsSync'].map(
+        (command) =>
+          this.send('workspace/executeCommand', {
+            command: 'typescript.tsserverRequest',
+            arguments: [command, { file }],
+          }) as Promise<{ body: TsDiagnostic[] }>,
+      ),
+    );
+    return results.flatMap(({ body }) =>
+      body.map((diagnostic) => ({
+        line: diagnostic.start.line,
+        column: diagnostic.start.offset - 1,
+        endLine: diagnostic.end.line,
+        endColumn: diagnostic.end.offset - 1,
+        severity: DIAGNOSTIC_SEVERITY[diagnostic.category] ?? 3,
+        message: diagnostic.text,
+        source: 'ts',
+        code: diagnostic.code,
+      })),
+    );
   }
 
   close(): void {
@@ -270,7 +306,6 @@ export class LanguageServer {
     this.process = child;
     this.buffer = Buffer.alloc(0);
     this.documents.clear();
-    this.diagnosticsByPath.clear();
     child.stdout.on('data', (chunk: Buffer) => this.receive(chunk));
     // Its log lines are of no use to the reviewer; reading them keeps the pipe from filling.
     child.stderr.resume();
@@ -287,7 +322,6 @@ export class LanguageServer {
             references: {},
             completion: { completionItem: { snippetSupport: false } },
             signatureHelp: {},
-            publishDiagnostics: {},
             synchronization: { didSave: false },
           },
           workspace: { configuration: false },
@@ -374,34 +408,6 @@ export class LanguageServer {
           ? ((message.params as { items?: unknown[] }).items ?? []).map(() => null)
           : null;
       this.write({ jsonrpc: '2.0', id: message.id, result });
-      return;
-    }
-    if (message.method === 'textDocument/publishDiagnostics') {
-      const { uri, diagnostics } = message.params as {
-        uri: string;
-        diagnostics: {
-          range: RawRange;
-          severity?: number;
-          message: string;
-          source?: string;
-          code?: string | number;
-        }[];
-      };
-      const path = this.pathOf(uri);
-      if (path === undefined) return;
-      this.diagnosticsByPath.set(
-        path,
-        diagnostics.map((diagnostic) => ({
-          line: diagnostic.range.start.line + 1,
-          column: diagnostic.range.start.character,
-          endLine: diagnostic.range.end.line + 1,
-          endColumn: diagnostic.range.end.character,
-          severity: diagnostic.severity ?? 1,
-          message: diagnostic.message,
-          source: diagnostic.source,
-          code: diagnostic.code,
-        })),
-      );
       return;
     }
     if (typeof message.id !== 'number') return;
