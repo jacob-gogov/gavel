@@ -97,7 +97,7 @@ export async function resolveNamedReview(options: NamedReviewOptions): Promise<N
     capture = await readCapture(options.captureFile);
   } else if (options.patch !== undefined) {
     const repository = await getCaptureRepository(options.cwd);
-    capture = capturePatch(options.patch, repository);
+    capture = capturePatch(options.patch, { ...repository, source: 'patch' });
   } else if (options.revisions !== undefined) {
     const { target, base = `${target}^` } = options.revisions;
     if (target === '.' || target === 'working' || target === 'staged')
@@ -303,18 +303,8 @@ export function createReviewCommand(): Command {
         });
         if (options.output !== undefined) {
           await writeFile(options.output, `${JSON.stringify(capture, null, 2)}\n`, 'utf8');
-          const { schemaVersion, repositoryId, repositoryRoot, baseCommit, patchDigest, files } =
-            capture;
-          console.log(
-            JSON.stringify({
-              schemaVersion,
-              repositoryId,
-              repositoryRoot,
-              baseCommit,
-              patchDigest,
-              files,
-            }),
-          );
+          const { patch: _patch, ...catalogue } = capture;
+          console.log(JSON.stringify(catalogue));
         } else {
           console.log(JSON.stringify(capture));
         }
@@ -453,7 +443,10 @@ fallback, rejected, stash, stat}.
                 throw new Error('Provide a unified diff via stdin for patch source -');
               const patch = await readStdin({ strictUtf8: true });
               if (!patch.trim()) throw new Error('No diff content received from stdin');
-              capture = capturePatch(patch, await getCaptureRepository());
+              capture = capturePatch(patch, {
+                ...(await getCaptureRepository()),
+                source: 'patch',
+              });
               if (options.patchDigest !== undefined && capture.patchDigest !== options.patchDigest)
                 throw new Error(
                   `The piped patch has digest ${capture.patchDigest}, which does not match --patch-digest ${options.patchDigest}`,

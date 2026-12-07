@@ -51,7 +51,11 @@ const twoHunks = [
 ].join('\n');
 
 function capture(patch = twoHunks) {
-  return capturePatch(patch, { repositoryRoot: '/tmp/capture-repo', baseCommit: BASE });
+  return capturePatch(patch, {
+    source: 'worktree',
+    repositoryRoot: '/tmp/capture-repo',
+    baseCommit: BASE,
+  });
 }
 
 describe('immutable review capture artifacts', () => {
@@ -76,6 +80,14 @@ describe('immutable review capture artifacts', () => {
     const changed = capture(twoHunks.replace('+ONE', '+changed'));
     expect(() => selectCapture(changed, [first.files[0]?.id ?? ''])).toThrow('Unknown or stale');
     expect(() => selectCapture(first, ['not-an-id'])).toThrow('Unknown or stale');
+  });
+
+  it('keeps where a capture came from, and refuses a capture that does not say', () => {
+    for (const source of ['worktree', 'revisions', 'patch'] as const)
+      expect(validateCapture({ ...capture(), source }).source).toBe(source);
+    const { source: _source, ...unsourced } = capture();
+    expect(() => validateCapture(unsourced)).toThrow('source');
+    expect(() => validateCapture({ ...capture(), source: 'stdin' })).toThrow('source');
   });
 
   it('validates persisted artifacts by recomputing the digest and catalogue', () => {
@@ -665,6 +677,7 @@ describe('read-only working tree captures', () => {
     const patch = git('diff', '--full-index', 'HEAD^', 'HEAD');
     expect(patch).toContain('Binary files a/still.webp and b/still.webp differ');
     const piped = capturePatch(patch, {
+      source: 'worktree',
       repositoryRoot: root,
       baseCommit: git('rev-parse', 'HEAD').trim(),
     });
@@ -676,6 +689,7 @@ describe('read-only working tree captures', () => {
     );
     const newBlob = git('rev-parse', 'HEAD:still.webp').trim();
     const unknown = capturePatch(patch.replace(newBlob, 'f'.repeat(40)), {
+      source: 'worktree',
       repositoryRoot: root,
       baseCommit: git('rev-parse', 'HEAD').trim(),
     });
@@ -754,6 +768,7 @@ describe('read-only working tree captures', () => {
     const oldBlob = git('rev-parse', 'HEAD:file.txt').trim();
     // A PR's diff names its base's blobs, which a clone that has not fetched the base lacks.
     const foreign = capturePatch(patch.replace(oldBlob, 'f'.repeat(40)), {
+      source: 'worktree',
       repositoryRoot: root,
       baseCommit: git('rev-parse', 'HEAD').trim(),
     });
@@ -766,6 +781,7 @@ describe('read-only working tree captures', () => {
     writeFileSync(join(root, 'file.txt'), 'one\nTWO\nthree\n');
     const patch = git('diff', '--full-index', 'HEAD');
     const tampered = capturePatch(patch.replace('\n one\n', '\n uno\n'), {
+      source: 'worktree',
       repositoryRoot: root,
       baseCommit: git('rev-parse', 'HEAD').trim(),
     });
@@ -777,7 +793,7 @@ describe('read-only working tree captures', () => {
   it('has no context for a file in a plain unified patch, which names no old blob', async () => {
     const plain = capturePatch(
       ['--- a/file.txt', '+++ b/file.txt', '@@ -2 +2 @@', '-two', '+TWO', ''].join('\n'),
-      { repositoryRoot: root, baseCommit: BASE },
+      { source: 'worktree', repositoryRoot: root, baseCommit: BASE },
     );
     // A plain unified patch keeps its b/ prefix, since nothing marks it as Git's.
     expect(await pathsWithoutContext(plain)).toEqual(['b/file.txt']);
@@ -983,7 +999,7 @@ describe('read-only working tree captures', () => {
       expect(safe.patch).toContain('-old\n+new\n');
       const supplied = capturePatch(
         'diff --git a/asset.txt b/asset.txt\n--- a/asset.txt\n+++ b/asset.txt\n@@ -1 +1 @@\n-stored\n+next stored\n',
-        { repositoryRoot: root, baseCommit: git('rev-parse', 'HEAD').trim() },
+        { source: 'worktree', repositoryRoot: root, baseCommit: git('rev-parse', 'HEAD').trim() },
       );
       expect(supplied.files[0]?.path).toBe('asset.txt');
       expect(readdirSync(root)).not.toContain('filter-ran');

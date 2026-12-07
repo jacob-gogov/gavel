@@ -103,6 +103,7 @@ describe('schema command', () => {
     expect($defs.ReviewCapture).toMatchObject({
       required: [
         'schemaVersion',
+        'source',
         'repositoryId',
         'repositoryRoot',
         'baseCommit',

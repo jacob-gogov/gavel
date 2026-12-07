@@ -367,6 +367,7 @@ describe('unusual path bytes', () => {
 
     expect(() =>
       capturePatch(fixture.git('diff', '--full-index', 'HEAD~1', 'HEAD'), {
+        source: 'worktree',
         repositoryRoot: fixture.root,
         baseCommit: 'a'.repeat(40),
       }),

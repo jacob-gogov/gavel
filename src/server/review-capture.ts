@@ -4,7 +4,9 @@ import { lstat, realpath } from 'node:fs/promises';
 import { isAbsolute, resolve } from 'node:path';
 import { promisify } from 'node:util';
 
-import type { CapturedFile, CapturedHunk, ReviewCapture } from '../types/review.js';
+import type { CaptureSource, CapturedFile, CapturedHunk, ReviewCapture } from '../types/review.js';
+
+const CAPTURE_SOURCES: CaptureSource[] = ['worktree', 'revisions', 'patch'];
 
 import { applyGitDelta, forwardBinaryHunk, MAX_REVIEW_BLOB_BYTES } from './binary-patch.js';
 import {
@@ -420,9 +422,16 @@ export function parsePatch(patch: string): RawFile[] {
 /** Build an immutable catalogue from the exact patch, without running Git. */
 export function capturePatch(
   patch: string,
-  context: { repositoryRoot: string; baseCommit: string; targetCommit?: string },
+  context: {
+    repositoryRoot: string;
+    baseCommit: string;
+    targetCommit?: string;
+    source: CaptureSource;
+  },
 ): ReviewCapture {
   if (typeof patch !== 'string') throw new Error('Capture patch must be a string');
+  if (!CAPTURE_SOURCES.includes(context.source))
+    throw new Error('Capture source must be worktree, revisions, or patch');
   if (typeof context.repositoryRoot !== 'string' || !isAbsolute(context.repositoryRoot))
     throw new Error('Capture repository root must be an absolute path');
   if (!/^(?:[a-f\d]{40}|[a-f\d]{64}|unborn)$/i.test(context.baseCommit))
@@ -437,6 +446,7 @@ export function capturePatch(
   const rawFiles = parsePatch(patch);
   return {
     schemaVersion: 1,
+    source: context.source,
     repositoryRoot,
     repositoryId: repositoryId(repositoryRoot),
     baseCommit: context.baseCommit,
@@ -508,7 +518,11 @@ export function validateCapture(value: unknown): ReviewCapture {
   const targetCommit = 'targetCommit' in value ? value.targetCommit : undefined;
   if (targetCommit !== undefined && typeof targetCommit !== 'string')
     throw new Error('Malformed review capture');
+  const source = 'source' in value ? value.source : undefined;
+  if (!CAPTURE_SOURCES.includes(source as CaptureSource))
+    throw new Error('Review capture source must be worktree, revisions, or patch');
   const capture = capturePatch(value.patch, {
+    source: source as CaptureSource,
     repositoryRoot: value.repositoryRoot,
     baseCommit: value.baseCommit,
     ...(targetCommit !== undefined ? { targetCommit } : {}),
@@ -1092,7 +1106,7 @@ export async function captureWorkingTree(
         throw new Error('Review capture exceeds the 8 MiB limit');
     }
   }
-  return capturePatch(patch, repository);
+  return capturePatch(patch, { ...repository, source: 'worktree' });
 }
 
 /** Capture the diff from one commit to another, as `git diff --full-index <base> <target>` shows it. */
@@ -1115,5 +1129,10 @@ export async function captureRevisions(options: {
   const targetCommit = await resolveCommit(options.target);
   const baseCommit = await resolveCommit(options.base);
   const { output } = await runGit(cwd, ['diff', ...DIFF_OPTIONS, baseCommit, targetCommit]);
-  return capturePatch(decodeOutput(output), { repositoryRoot, baseCommit, targetCommit });
+  return capturePatch(decodeOutput(output), {
+    repositoryRoot,
+    baseCommit,
+    targetCommit,
+    source: 'revisions',
+  });
 }

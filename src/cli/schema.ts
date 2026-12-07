@@ -127,6 +127,11 @@ const definitions: Record<string, Schema> = {
     maxLength: 64,
     description: 'SHA-256 of the exact UTF-8 patch. File and hunk IDs belong to this digest.',
   },
+  CaptureSource: {
+    enum: ['worktree', 'revisions', 'patch'],
+    description:
+      'Where the patch came from: the working tree, two commits, or a piped patch. Only a worktree capture can be edited in the browser.',
+  },
   CaptureBaseCommit: {
     type: 'string',
     pattern: '^(?:[a-fA-F0-9]{40}|[a-fA-F0-9]{64}|unborn)$',
@@ -152,6 +157,7 @@ const definitions: Record<string, Schema> = {
     ...object(
       {
         schemaVersion: { const: 1 },
+        source: ref('CaptureSource'),
         repositoryId: string,
         repositoryRoot: nonblank,
         baseCommit: ref('CaptureBaseCommit'),
@@ -162,6 +168,7 @@ const definitions: Record<string, Schema> = {
       },
       [
         'schemaVersion',
+        'source',
         'repositoryId',
         'repositoryRoot',
         'baseCommit',

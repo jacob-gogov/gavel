@@ -200,6 +200,7 @@ describe('saved review state across server restarts', () => {
     await approveNamed('task', 1);
     // A rebase that leaves the commit's files alone gives the same patch from new commits.
     capture = capturePatch(capture.patch, {
+      source: 'revisions',
       repositoryRoot: capture.repositoryRoot,
       baseCommit: 'b'.repeat(40),
       targetCommit: 'c'.repeat(40),

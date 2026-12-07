@@ -40,6 +40,7 @@ vi.mock('./utils.js', async (importOriginal) => ({
 
 const capture: ReviewCapture = {
   schemaVersion: 1,
+  source: 'patch',
   repositoryId: 'repository-identity',
   repositoryRoot: '/tmp/review-repository',
   baseCommit: 'a'.repeat(40),
@@ -154,6 +155,7 @@ describe('named review CLI', () => {
     ).resolves.toEqual({ name: 'task', capture });
     expect(getCaptureRepository).toHaveBeenCalledWith('/tmp/repository');
     expect(capturePatch).toHaveBeenCalledWith(capture.patch, {
+      source: 'patch',
       repositoryRoot: capture.repositoryRoot,
       repositoryId: capture.repositoryId,
       baseCommit: capture.baseCommit,

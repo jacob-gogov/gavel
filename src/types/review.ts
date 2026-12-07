@@ -1,6 +1,13 @@
+/**
+ * Where a capture's patch came from: the working tree, two commits, or a patch an agent piped
+ * in. Only a working-tree capture can be edited from the browser.
+ */
+export type CaptureSource = 'worktree' | 'revisions' | 'patch';
+
 /** Immutable, repository-bound patch artifact. IDs are valid only for this digest. */
 export interface ReviewCapture {
   schemaVersion: 1;
+  source: CaptureSource;
   repositoryId: string;
   repositoryRoot: string;
   baseCommit: string;

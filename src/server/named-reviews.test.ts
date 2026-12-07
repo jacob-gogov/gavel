@@ -24,7 +24,7 @@ function capture(newValue = 'after', base = baseCommit, root = repositoryRoot): 
       `+${newValue}`,
       '',
     ].join('\n'),
-    { repositoryRoot: root, baseCommit: base },
+    { source: 'worktree', repositoryRoot: root, baseCommit: base },
   );
 }
 
@@ -121,6 +121,7 @@ describe('NamedReviewStore', () => {
     const first = reviews.create('task', capture());
     // A rebase that leaves a commit's files alone gives the same patch from new commits.
     const rebased = capturePatch(first.capture.patch, {
+      source: 'revisions',
       repositoryRoot,
       baseCommit: 'b'.repeat(40),
       targetCommit: 'c'.repeat(40),

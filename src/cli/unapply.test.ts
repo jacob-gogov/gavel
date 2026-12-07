@@ -235,7 +235,10 @@ describe('revertCapture', () => {
     write('mine.txt', 'mine, changed\n');
     git('add', 'mine.txt');
     const patch = '--- a/mine.txt\n+++ b/mine.txt\n@@ -1 +1 @@\n-mine\n+mine, changed\n';
-    const capture = capturePatch(patch, await getCaptureRepository(root));
+    const capture = capturePatch(patch, {
+      ...(await getCaptureRepository(root)),
+      source: 'worktree',
+    });
     const result = await run(capture, 'unapply');
     expect(result).toMatchObject({ written: false, refused: expect.stringContaining('mine.txt') });
   });
@@ -330,7 +333,10 @@ describe('revertCapture', () => {
     it('leaves it in place for a path that climbs out of the worktree', async () => {
       writeFileSync(join(outside, 'v.rej'), 'outside\n');
       const patch = modify(join(relative(root, outside), 'v'));
-      const capture = capturePatch(patch, await getCaptureRepository(root));
+      const capture = capturePatch(patch, {
+        ...(await getCaptureRepository(root)),
+        source: 'worktree',
+      });
       expect(await run(capture, 'reapply')).toMatchObject({
         written: true,
         rejected: expect.stringContaining('v: No such file'),
@@ -343,7 +349,10 @@ describe('revertCapture', () => {
       git('add', 'lnk');
       git('commit', '--quiet', '--no-verify', '-m', 'link');
       writeFileSync(join(outside, 'w.rej'), 'outside\n');
-      const capture = capturePatch(modify('lnk/w'), await getCaptureRepository(root));
+      const capture = capturePatch(modify('lnk/w'), {
+        ...(await getCaptureRepository(root)),
+        source: 'worktree',
+      });
       expect(await run(capture, 'unapply')).toMatchObject({
         written: true,
         rejected: expect.stringContaining('lnk/w: No such file'),

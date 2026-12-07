@@ -509,6 +509,7 @@ describe('named review HTTP integration', () => {
     const before = await review();
     const approved = await put<ReviewApproval>(`/api/approval${query}`, binding(initialCapture, 1));
     const rebased = capturePatch(initialCapture.patch, {
+      source: 'revisions',
       repositoryRoot: initialCapture.repositoryRoot,
       baseCommit: 'b'.repeat(40),
       targetCommit: 'c'.repeat(40),
@@ -848,6 +849,7 @@ describe('named review HTTP integration', () => {
     const foreignRoot = realpathSync(mkdtempSync(join(tmpdir(), 'gavel-named-foreign-')));
     cleanupDirectories.push(foreignRoot);
     const foreign = capturePatch(initialCapture.patch, {
+      source: 'worktree',
       repositoryRoot: foreignRoot,
       baseCommit: initialCapture.baseCommit,
     });

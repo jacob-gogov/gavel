@@ -83,6 +83,7 @@ describe('captured patch rendering', () => {
     const fileId = `${patchDigest}:f1`;
     const saved = {
       schemaVersion: 1,
+      source: 'worktree',
       repositoryRoot: '/tmp/saved-capture',
       repositoryId: 'f9bb8ceae3cfedbd3c59e2601fb0db32267980d542774aa0157c8789db328aa9',
       baseCommit: 'a'.repeat(40),
@@ -281,6 +282,7 @@ describe('captured patch rendering', () => {
     const reference = parser.parseStdinDiff(patch);
     expect(reference.files.map((file) => file.path)).toEqual([path]);
     const artifact = capturePatch(patch, {
+      source: 'worktree',
       repositoryRoot: '/tmp/plain-capture',
       baseCommit: 'a'.repeat(40),
     });
@@ -299,6 +301,7 @@ describe('captured patch rendering', () => {
     const patch =
       'diff --git a/file.txt b/file.txt\n--- a/file.txt\n+++ b/file.txt\n@@ -1 +1 @@\n-old\r\n+new\r\n';
     const artifact = capturePatch(patch, {
+      source: 'worktree',
       repositoryRoot: '/tmp/native-capture',
       baseCommit: 'a'.repeat(40),
     });
