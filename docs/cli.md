@@ -167,6 +167,12 @@ comment on that range shows. A range link opens hidden context around that last 
 it does not unfold every hidden line in the range. Percent-encode spaces (`%20`),
 `&`, `#`, `+`, and `%` in file paths and thread IDs.
 
+## Code navigation
+
+The TypeScript language server that answers hover, Cmd+click, and Shift+F12 in the
+web UI is off for stdin diffs, which have no repository, and when `--host` names a
+host other than loopback.
+
 ## Open in editor
 
 Set `GAVEL_EDITOR` before starting gavel: `vscode` (default), `cursor`, `zed`,

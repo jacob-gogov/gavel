@@ -244,6 +244,26 @@ export function HelpModal({ isOpen, onClose }: HelpModalProps) {
           </section>
 
           <section>
+            <h3 className="text-sm ui-heading mb-2">Code Navigation (TypeScript)</h3>
+            <div className="space-y-1">
+              <div className="flex justify-between text-sm">
+                <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">
+                  Cmd+click
+                </kbd>
+                <span className="ui-value">Go to definition (Ctrl+click on Linux and Windows)</span>
+              </div>
+              <div className="flex justify-between text-sm">
+                <kbd className="px-2 py-1 bg-github-bg-tertiary border border-github-border rounded text-github-text-primary font-mono">
+                  Shift+F12
+                </kbd>
+                <span className="ui-value">
+                  Find references of the identifier under the pointer
+                </span>
+              </div>
+            </div>
+          </section>
+
+          <section>
             <h3 className="text-sm ui-heading mb-2">Actions</h3>
             <div className="space-y-1">
               <div className="flex justify-between gap-4 text-sm">

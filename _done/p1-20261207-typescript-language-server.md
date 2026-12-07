@@ -159,3 +159,33 @@ read-only mode:
 - Deleted lines (old side) and old-side documents.
 - Languages other than TypeScript and JavaScript, `.svelte` and `.vue` included.
 - Rename, code actions, and formatting.
+
+## As built (2026-12-07)
+
+- `initializationOptions.tsserver.fallbackPath` points at gavel's TypeScript 6
+  (`typescript-tsserver`). `typescript-language-server` tries the repository's own
+  `tsserver` first, so gavel sets no `path`.
+- `tsserver.useSyntaxServer` is `never`. In `auto` mode the syntax-only server
+  answers while the project loads, and a definition stops at the import.
+- Status has a fourth value, `idle`: the server has not started yet. The UI shows
+  "Loading TypeScript…" in the hover card until the first answer.
+- Requests carry `ref` (the diff's target) or `review` and `version`, as
+  `/api/blob` takes them. The editor sends `buffer`.
+- `/api/file/*` also serves TypeScript and JavaScript files under `node_modules`,
+  which Git ignores, because a definition often lands in a dependency's
+  declarations. Other ignored files, such as `.env`, stay refused.
+- The diff view uses event delegation: `useCodeNavigation` listens on the
+  document, and the unified and split views mark new-side lines with
+  `data-lsp-line`. `DiffCodeLine` and `SideBySideDiffChunk` take no new props.
+- `DiffQuickMenu` is the revision menu, not a line menu, so "Go to definition"
+  and "Find references" are buttons in the hover card.
+- A definition scrolls within the diff only when the tab renders that line. A
+  file that lazy rendering has not drawn yet opens in the code modal.
+- The code modal loads `monaco-editor/features/register.all`, because the editor
+  API alone has no hover or go to definition. It marks the target with a
+  highlight, not a selection, so one Escape closes the modal.
+- The references panel shows the diff's own line when the tab renders it, and
+  the working-tree line otherwise.
+- Verified in Chrome on this repository (TypeScript 7, so the fallback): hover,
+  Cmd+click within the diff and to another file, F12 and Back in the modal, and
+  Shift+F12 with a click on a reference. The first answer took about 7 seconds.

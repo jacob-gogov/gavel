@@ -2528,6 +2528,32 @@ describe('Server Integration Tests', () => {
       expect(data).toHaveProperty('error', 'Invalid file path');
       expect(parser.getBlobContent).not.toHaveBeenCalled();
     });
+
+    it.each(['../outside.ts', '/etc/hosts.ts', 'a/../../outside.ts'])(
+      'refuses the language server a path outside the repository: %s',
+      async (path) => {
+        const response = await fetch(`http://localhost:${port}/api/lsp/hover`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ path, line: 1, column: 0, ref: 'HEAD' }),
+        });
+        expect(response.status).toBe(400);
+      },
+    );
+
+    it('refuses the language server a file it does not read', async () => {
+      const response = await fetch(`http://localhost:${port}/api/lsp/hover`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ path: 'README.md', line: 1, column: 0, ref: 'HEAD' }),
+      });
+      expect(response.status).toBe(415);
+    });
+
+    it('refuses the working-tree file route a path outside the repository', async () => {
+      const response = await fetch(`http://localhost:${port}/api/file/..%2Foutside.ts`);
+      expect(response.status).toBe(400);
+    });
   });
 
   describe('approval requests and notifications', () => {

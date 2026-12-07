@@ -343,7 +343,11 @@ function SideBySideLineRow({
         title={newMark.title}
       >
         {sideLine.newLine && (
-          <div className={`flex items-center min-h-[20px] px-3 ${newMark.dim}`}>
+          <div
+            className={`flex items-center min-h-[20px] px-3 ${newMark.dim}`}
+            // Code navigation reads the new side only; see useCodeNavigation.
+            data-lsp-line={sideLine.newLine.newLineNumber ?? undefined}
+          >
             {sideLine.wordLevelDiff ? (
               <WordLevelDiffHighlighter
                 segments={sideLine.wordLevelDiff.newSegments}

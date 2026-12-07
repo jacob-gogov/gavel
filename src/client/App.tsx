@@ -40,6 +40,8 @@ import { SESSION_CONVERSATION_ID, SessionConversation } from './components/Sessi
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { ChangesSinceSwitch, RemovedPathsNotice } from './components/ChangesSince';
+import { CodeNavigation } from './components/CodeNavigation';
+import type { LspSource } from './utils/lsp';
 import { HelpModal } from './components/HelpModal';
 import { codeInFiles } from './components/LineCommentComposer';
 import { Logo } from './components/Logo';
@@ -917,6 +919,18 @@ function App() {
     diffIdentity: diffDataVersion,
     capture: diffData?.capture,
   });
+
+  // Where the language server reads the new side of the diff: a named review's capture, or the
+  // Git ref the diff shows. A piped diff has neither.
+  const codeReviewName = diffData?.capture?.name;
+  const codeReviewVersion = diffData?.capture?.version;
+  const targetCommitish = diffData?.targetCommitish;
+  const codeSource = useMemo<LspSource | null>(() => {
+    if (codeReviewName !== undefined && codeReviewVersion !== undefined)
+      return { review: codeReviewName, version: codeReviewVersion };
+    if (!targetCommitish || targetCommitish === 'stdin') return null;
+    return { ref: targetCommitish };
+  }, [codeReviewName, codeReviewVersion, targetCommitish]);
 
   const filesByPath = useMemo(() => {
     const map = new Map<string, DiffResponse['files'][number]>();
@@ -2783,6 +2797,10 @@ function App() {
         )}
 
         <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
+        <CodeNavigation
+          source={codeSource}
+          workingTree={targetCommitish === '.' || targetCommitish === 'working'}
+        />
         {aboutSlide.rendered && (
           <AboutPanel
             key={aboutSlide.openings}

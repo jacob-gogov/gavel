@@ -67,7 +67,12 @@ export function DiffCodeLine({
   const mark = sinceMark(line);
 
   return (
-    <div className={`flex items-center min-h-[16px] ${mark.dim}`} title={mark.title}>
+    <div
+      className={`flex items-center min-h-[16px] ${mark.dim}`}
+      title={mark.title}
+      // Code navigation reads the new side only; see useCodeNavigation.
+      data-lsp-line={line.type === 'delete' ? undefined : (line.newLineNumber ?? undefined)}
+    >
       <span
         className={`w-5 text-center flex-shrink-0 select-none ${showPrefixBorder ? 'border-r border-github-border' : ''} ${getPrefixClass(
           line.type,

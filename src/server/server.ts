@@ -3,6 +3,7 @@ import { spawn } from 'child_process';
 import { createHash, randomUUID, timingSafeEqual } from 'crypto';
 import { type Server } from 'http';
 import type { AddressInfo, Socket } from 'net';
+import { readFile, realpath } from 'fs/promises';
 import { hostname } from 'os';
 import { join, dirname, isAbsolute, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
@@ -76,6 +77,8 @@ import {
 import { startLocalControl } from './local-control.js';
 import { emptyReviewSummary, parseReviewSummaryInput } from './review-summary.js';
 import { GitDiffParser } from './git-diff.js';
+import { LanguageServer, registerLanguageServerRoutes } from './language-server.js';
+import { isLspPath } from '../utils/lspPath.js';
 import {
   parseAutoViewedPatternsBody,
   readUserConfig,
@@ -391,6 +394,14 @@ export async function startServer(options: ServerOptions): Promise<{
     ? createHash('sha256').update(options.stdinDiff).digest('hex')
     : undefined;
   const parser = new GitDiffParser(repositoryPath);
+  // The language server reads the repository; a piped diff has none, and a server reachable
+  // from other hosts must not spawn processes on request.
+  const languageServer =
+    captureRepository &&
+    !options.stdinDiff &&
+    ['127.0.0.1', '::1'].includes(listenHost(options.host))
+      ? new LanguageServer(repositoryPath)
+      : undefined;
   const reviewContext: ReviewContext = {
     source: options.stdinDiff ? 'stdin' : 'git',
     ...(options.stdinDiff
@@ -593,6 +604,12 @@ export async function startServer(options: ServerOptions): Promise<{
     '/api/review-ops',
     express.json({ limit: '16mb' }),
     handleJsonBodyLimit('Review ops request exceeds the 16 MiB serialized JSON limit.'),
+  );
+  // An editor request carries the whole buffer.
+  app.use(
+    '/api/lsp',
+    express.json({ limit: '16mb' }),
+    handleJsonBodyLimit('Language server request exceeds the 16 MiB serialized JSON limit.'),
   );
   app.use(express.json());
 
@@ -1417,6 +1434,51 @@ export async function startServer(options: ServerOptions): Promise<{
       res.send(blob);
     } catch (error) {
       console.error('Error fetching blob:', error);
+      res.status(404).json({ error: 'File not found' });
+    }
+  });
+
+  async function readDependencyFile(path: string): Promise<Buffer> {
+    const absolute = await realpath(resolve(repositoryPath, path));
+    if (!absolute.startsWith(`${repositoryPath}${sep}`))
+      throw new Error('File path outside repository');
+    return readFile(absolute);
+  }
+
+  registerLanguageServerRoutes(app, {
+    languageServer,
+    parsePath: parseRepositoryRelativePath,
+    async readContent({ path, buffer, review, version, ref }) {
+      if (buffer !== undefined) return buffer;
+      if (review !== undefined) {
+        const state = namedReviews.get(review, version);
+        if (!state) throw new Error('Named review capture not found');
+        return (await capturedFileContent(state.capture, path, 'new')).toString('utf8');
+      }
+      if (typeof ref !== 'string') throw new Error('Expected a review or a ref');
+      return (await parser.getBlobContent(path, ref)).toString('utf8');
+    },
+  });
+
+  // The working-tree content of a repository file, for code the diff does not show. Git ignores
+  // node_modules, but a definition often lands in a dependency's declarations, so the
+  // TypeScript and JavaScript files there are readable too.
+  app.get(/^\/api\/file\/(.*)$/, async (req, res) => {
+    const filepathResult = parseRepositoryRelativePath(req.params[0]);
+    if (!filepathResult.ok) {
+      res.status(400).json({ error: filepathResult.error });
+      return;
+    }
+    const path = filepathResult.path;
+    try {
+      const content =
+        isLspPath(path) && path.split('/').includes('node_modules')
+          ? await readDependencyFile(path)
+          : await parser.getBlobContent(path, '.');
+      res.setHeader('Content-Type', 'text/plain; charset=utf-8');
+      res.setHeader('Cache-Control', 'no-store');
+      res.send(content);
+    } catch {
       res.status(404).json({ error: 'File not found' });
     }
   });
@@ -2646,6 +2708,7 @@ export async function startServer(options: ServerOptions): Promise<{
       closing = true;
       clearTimeout(reviewerDisconnectTimer);
       presence.dispose();
+      languageServer?.close();
       await inbox?.drain();
       inbox?.dispose();
       await fileWatcher.stop();
@@ -2684,6 +2747,7 @@ export async function startServer(options: ServerOptions): Promise<{
     closing = true;
     clearTimeout(reviewerDisconnectTimer);
     presence.dispose();
+    languageServer?.close();
     inbox?.dispose();
     outputShutdown('closed');
     void fileWatcher.stop();

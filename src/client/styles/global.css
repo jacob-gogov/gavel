@@ -543,3 +543,33 @@ tr.drag-selected-last td::after {
 [data-theme="dark"] .verdict-mark {
   filter: brightness(1.25);
 }
+
+/* Code navigation: Cmd (Ctrl) over an identifier underlines it as a link to its definition, and a
+   definition reached in the diff flashes. */
+::highlight(gavel-code-link) {
+  text-decoration: underline;
+  color: var(--color-github-accent-text);
+}
+
+[data-code-link] [data-lsp-line] {
+  cursor: pointer;
+}
+
+@keyframes code-nav-flash {
+  from {
+    background-color: var(--word-diff-added-bg);
+  }
+  to {
+    background-color: transparent;
+  }
+}
+
+.code-nav-flash {
+  animation: code-nav-flash 1.5s ease-out;
+}
+
+/* The location a definition or reference opened in the code modal. */
+.code-nav-target {
+  background-color: var(--word-diff-added-bg);
+  border-radius: 2px;
+}

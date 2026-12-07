@@ -80,6 +80,24 @@ Agents split changes into reviews of about 300–500 changed lines. To change
 that, add a size to the same file, such as "Keep each gavel review under 200
 changed lines."
 
+### Code navigation
+
+In TypeScript and JavaScript files, gavel runs a TypeScript language server for
+the added and unchanged lines of the diff:
+
+- Rest the pointer on an identifier to see its type and docs.
+- Hold Cmd (Ctrl on Linux and Windows) and click an identifier to go to its
+  definition. A definition that the diff shows scrolls into view. Any other opens
+  in a read-only editor, where Cmd+click, hover, and Shift+F12 also work.
+- Press Shift+F12 with the pointer on an identifier to list its references.
+
+The language server starts on the first hover, so the first answer in a large
+repository takes some seconds. It uses the repository's own TypeScript when it has
+one. A repository on TypeScript 7, which has no `tsserver`, uses gavel's
+TypeScript 6. The server reads the diff's new side for the open file and the
+working tree for every other file. The language server is off for stdin diffs and
+when gavel listens on a host other than loopback.
+
 ### Open a diff yourself
 
 ```sh
