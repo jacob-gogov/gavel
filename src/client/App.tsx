@@ -23,6 +23,7 @@ import {
   diffSelectionsEqual,
   getDiffSelectionKey,
   normalizeBaseMode,
+  SESSION_SELECTION,
 } from '../utils/diffSelection';
 import { verdictTabReviews } from '../utils/reviewTabs';
 
@@ -35,6 +36,7 @@ import {
   type RecentReview,
 } from './components/DiffQuickMenu';
 import { ReviewQueueBar, type ApprovalRequest } from './components/ReviewQueueBar';
+import { SESSION_CONVERSATION_ID, SessionConversation } from './components/SessionConversation';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { ChangesSinceSwitch, RemovedPathsNotice } from './components/ChangesSince';
@@ -125,6 +127,10 @@ const EMPTY_FILES: DiffFile[] = [];
 const findDraftPosition = (anchor: LineDraftAnchor, files: DiffFile[]) =>
   findSidePosition({ file: anchor.filePath, line: anchor.lineNumber, side: anchor.side }, files);
 const EMPTY_MERGED_CHUNKS: MergedChunk[] = [];
+const SESSION_QUERY = new URLSearchParams({
+  base: SESSION_SELECTION.baseCommitish,
+  target: SESSION_SELECTION.targetCommitish,
+}).toString();
 const SIDEBAR_MIN_WIDTH = 200;
 const SIDEBAR_MAX_WIDTH = 600;
 const SIDEBAR_DEFAULT_WIDTH = 280;
@@ -359,6 +365,39 @@ function App() {
   // agent session is part of it: after a reload, another session's server in this repository can
   // answer at this address, and this session's waiting changes must wait for its own server.
   const agentSessionId = diffData?.reviewContext?.agentSessionId ?? null;
+  // The conversation for every tab: a review of its own, which every tab shows in Conversation.
+  // It loads once the server has one or the reviewer opens it, so a page that never uses it
+  // reads nothing more on each comment change.
+  const [sessionActive, setSessionActive] = useState(false);
+  const sessionScope = useMemo(
+    () =>
+      sessionActive && diffData
+        ? JSON.stringify([
+            diffData.repositoryId ?? 'default',
+            getDiffSelectionKey(SESSION_SELECTION),
+            agentSessionId,
+          ])
+        : null,
+    [sessionActive, diffData, agentSessionId],
+  );
+  const sessionOps = useReviewOps(
+    sessionScope,
+    SESSION_QUERY,
+    diffData?.repositoryId,
+    diffData?.reviewContext?.agentSessionId,
+  );
+  const sessionComments = useDiffComments(sessionScope, sessionOps.threads, sessionOps.enqueue);
+  const sessionThreads = useMemo<CommentThread[]>(
+    () =>
+      includeDeletedComments(sessionComments.threads, sessionComments.deletedComments).map(
+        (thread) => ({
+          ...toCommentThread(thread),
+          deleted: thread.deleted,
+          deletedMessageIds: thread.deletedMessageIds,
+        }),
+      ),
+    [sessionComments.threads, sessionComments.deletedComments],
+  );
   const reviewScope = useMemo(
     () =>
       resolvedSelectionKey &&
@@ -1132,16 +1171,20 @@ function App() {
     await loadRecentReviewsRef.current?.();
   }, [refreshApproval, refreshSummary]);
   const refreshComments = reviewOps.refresh;
+  const refreshSessionComments = sessionOps.refresh;
   const handleCommentsChanged = useCallback(async () => {
     // The event doesn't say which review changed, so re-read them all. Without this, a new
     // reply on another review wouldn't reach the badge until some other event refreshed the list.
     void loadRecentReviewsRef.current?.();
+    refreshSessionComments().catch((sessionError: unknown) =>
+      console.error('Failed to refresh the comments for every tab:', sessionError),
+    );
     try {
       await refreshComments();
     } catch (commentsError) {
       console.error('Failed to refresh comments from server:', commentsError);
     }
-  }, [refreshComments]);
+  }, [refreshComments, refreshSessionComments]);
 
   const captureReloadRequestRef = useRef(0);
   const handleCaptureChanged = useCallback(async (reviewName?: string) => {
@@ -1698,6 +1741,7 @@ function App() {
       if (!response.ok) return;
       const snapshot = (await response.json()) as ConversationSnapshot;
       if (requestId !== recentReviewsRequestRef.current) return;
+      if (snapshot.session) setSessionActive(true);
       // Follow the open named review by its ID, which also covers a rename or delete this page
       // missed while disconnected, even when a new review has since taken the name. After a
       // delete the page shows the uncommitted changes, as the server's default view then does.
@@ -2469,6 +2513,16 @@ function App() {
               pulse={verdictFollowUp.pulse}
               unreadReviews={unreadReviews}
               onSelect={openReviewFromTab}
+              sessionThreadCount={sessionThreads.filter((thread) => !thread.deleted).length}
+              onOpenSessionConversation={() => {
+                setSessionActive(true);
+                setIsCommentsListOpen(true);
+                requestAnimationFrame(() =>
+                  document
+                    .getElementById(SESSION_CONVERSATION_ID)
+                    ?.scrollIntoView({ block: 'start' }),
+                );
+              }}
             />
           </div>
         </div>
@@ -2796,6 +2850,33 @@ function App() {
             addReviewThread(body);
             return Promise.resolve();
           }}
+          sessionSection={
+            sessionActive && (
+              <SessionConversation
+                threads={sessionThreads}
+                onAddComment={(body) => {
+                  sessionComments.addReviewThread(body);
+                  return Promise.resolve();
+                }}
+                onGenerateThreadPrompt={(thread) =>
+                  sessionComments.generateThreadPrompt(thread.id, {
+                    ...promptOrigin,
+                    reviewTabName: 'All tabs',
+                  })
+                }
+                onToggleThreadResolved={sessionComments.toggleThreadResolved}
+                onRemoveThread={sessionComments.removeThread}
+                onRestoreComment={sessionComments.restoreComment}
+                onReplyToThread={(threadId, body) => {
+                  sessionComments.replyToThread({ threadId, body });
+                  return Promise.resolve();
+                }}
+                onRemoveMessage={sessionComments.removeMessage}
+                onUpdateMessage={sessionComments.updateMessage}
+                syntaxTheme={settings.syntaxTheme}
+              />
+            )
+          }
           onToggleThreadResolved={handleToggleThreadResolved}
           onRemoveThread={removeThread}
           onRestoreComment={restoreComment}

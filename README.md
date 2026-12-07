@@ -57,8 +57,10 @@ and opens it in your browser:
 
 1. Read **Why this change** and follow any **Start here** link through the diff.
 2. Ask questions or request changes beside the code. The comment button in a
-   file's header comments on the whole file. The agent replies in the same
-   threads. **Conversation** gathers discussions and unread replies across reviews.
+   file's header comments on the whole file. **Conversation** has a general comment
+   for the open tab, and **All tabs** in the tab bar comments on every tab at once.
+   The agent replies in the same threads. **Conversation** gathers discussions and
+   unread replies across reviews.
 3. **Approve** permits a commit once your comments are addressed and required
    checks pass. **Reject** stops the agent so you can decide what to do next.
 4. When the agent updates the review after your comments, it opens on what changed

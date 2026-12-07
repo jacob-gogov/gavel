@@ -251,6 +251,17 @@ describe('SessionInbox', () => {
     expect(content).not.toContain('x'.repeat(100));
   });
 
+  it('names the conversation for every tab, which takes no verdict', async () => {
+    const selection = { baseCommitish: '*', targetCommitish: '*' };
+    snapshot = { cursor: 's:1', reviews: [], session: { ...review('all', 'x'), selection } };
+    inbox.setOwner('all', owner);
+    inbox.handle({ ...commentEvent('all'), selection });
+    await vi.advanceTimersByTimeAsync(INBOX_QUIET_MS);
+    const content = send.mock.calls[0]![1];
+    expect(content).toContain('- All tabs: comments on every tab of this server');
+    expect(content).toContain('"review":"All tabs"');
+  });
+
   it('sends each event with only the fields an agent acts on', async () => {
     const capture = {
       name: 'one',

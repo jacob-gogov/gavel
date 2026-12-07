@@ -503,13 +503,19 @@ export class SessionInbox {
     const command = `gavel comment snapshot --host ${host} --port ${port}`;
     const scope = `Review IDs: ${JSON.stringify(entries.map(([id]) => id))}. Do not act on other reviews in the snapshot.`;
     const lines = entries.flatMap(([id]) => {
-      const review = snapshot.reviews.find((candidate) => candidate.id === id);
+      const review =
+        snapshot.session?.id === id
+          ? snapshot.session
+          : snapshot.reviews.find((candidate) => candidate.id === id);
       if (!review) return [];
       const awaiting = awaitingAnswer(review);
       const pending = awaiting
         ? `; ${awaiting} message${awaiting === 1 ? '' : 's'} awaiting an answer`
         : '';
-      return [`- ${reviewLabel(review.selection)}: ${verdictLabel(review)}${pending}`];
+      // The conversation for every tab takes no verdict.
+      const state =
+        review === snapshot.session ? 'comments on every tab of this server' : verdictLabel(review);
+      return [`- ${reviewLabel(review.selection)}: ${state}${pending}`];
     });
     const events = JSON.stringify(
       entries.flatMap(([, review]) => unsent(review).map((queued) => agentEvent(queued.event))),

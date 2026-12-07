@@ -3121,6 +3121,61 @@ describe('Server Integration Tests', () => {
   });
 
   describe('Conversation API', () => {
+    it('keeps the conversation for every tab apart from the tabs, with review threads only', async () => {
+      const result = await startServer({ preferredPort: 0, conversation: true, shipIt: true });
+      servers.push(result.server);
+      const { repositoryId } = (await (await fetch(`${result.url}/api/diff`)).json()) as {
+        repositoryId: string;
+      };
+      const timestamp = '2026-12-07T00:00:00.000Z';
+      const message = { body: 'Use one style across every tab', createdAt: timestamp };
+      const thread = (id: string, place: Record<string, unknown>) => ({
+        id,
+        ...place,
+        createdAt: timestamp,
+        updatedAt: timestamp,
+        messages: [{ id, ...message, updatedAt: timestamp }],
+      });
+      const answer = (await (
+        await fetch(`${result.url}/api/review-ops?base=*&target=*`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            repositoryId,
+            ops: [
+              { id: 'all', type: 'thread.add', thread: thread('all', { scope: 'review' }) },
+              {
+                id: 'line',
+                type: 'thread.add',
+                thread: thread('line', { filePath: 'a.ts', position: { side: 'new', line: 1 } }),
+              },
+              { id: 'verdict', type: 'verdict.set', verdict: 'approve' },
+            ],
+          }),
+        })
+      ).json()) as { results: { id: string; status: string; error?: string }[] };
+
+      expect(answer.results).toEqual([
+        { id: 'all', status: 'applied' },
+        {
+          id: 'line',
+          status: 'rejected',
+          error: 'The conversation for every tab takes only review-scope threads',
+        },
+        {
+          id: 'verdict',
+          status: 'rejected',
+          error: 'The conversation for every tab takes no verdict',
+        },
+      ]);
+      const snapshot = (await (
+        await fetch(`${result.url}/api/conversation/snapshot`)
+      ).json()) as ConversationSnapshot;
+      expect(snapshot.session?.threads.map(({ id }) => id)).toEqual(['all']);
+      expect(snapshot.session?.selection).toEqual({ baseCommitish: '*', targetCommitish: '*' });
+      expect(snapshot.reviews.some((review) => review.id === snapshot.session?.id)).toBe(false);
+    });
+
     it('preserves supported excerpts and position behavior in comment thread forms', async () => {
       const result = await startServer({ preferredPort: 0, conversation: true });
       servers.push(result.server);

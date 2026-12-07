@@ -50,6 +50,8 @@ interface CommentsListModalProps {
   isOpen: boolean;
   onClose: () => void;
   onAddGeneralComment?: (body: string) => Promise<void>;
+  // The comments about every tab, shown above this review's general comment form.
+  sessionSection?: ReactNode;
   onNavigate: (thread: CommentThread) => void;
   // Shows the Unsent drafts section when given.
   unsentDrafts?: Pick<
@@ -114,6 +116,7 @@ export function CommentsListModal({
   isOpen,
   onClose,
   onAddGeneralComment,
+  sessionSection,
   onNavigate,
   unsentDrafts,
   comments,
@@ -520,6 +523,7 @@ export function CommentsListModal({
                 onClosePanel={onClose}
               />
             )}
+            {sessionSection}
             {onAddGeneralComment && (
               <div className="mb-6 border-b border-github-border pb-5">
                 <CommentForm

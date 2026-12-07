@@ -126,6 +126,8 @@ export function ReviewQueueBar({
   pulse = 0,
   unreadReviews = EMPTY_UNREAD,
   onSelect,
+  sessionThreadCount = 0,
+  onOpenSessionConversation,
 }: {
   // In the order the server created them, which agents use for commit order.
   reviews: ApprovalRequest[];
@@ -137,6 +139,10 @@ export function ReviewQueueBar({
   // getDiffSelectionKey of each review with an unread agent reply.
   unreadReviews?: ReadonlySet<string>;
   onSelect: (selection: DiffSelection) => void;
+  // Threads in the conversation for every tab, shown on its button.
+  sessionThreadCount?: number;
+  // Opens Conversation at the comments for every tab; absent where the server saves none.
+  onOpenSessionConversation?: () => void;
 }) {
   const hasUnread = (review: ApprovalRequest) =>
     unreadReviews.has(getDiffSelectionKey(review.selection));
@@ -186,6 +192,19 @@ export function ReviewQueueBar({
       {/* The explicit role keeps the list semantics that Safari drops with list-style: none.
           Vertical wheel movement reaches the row because no ancestor scrolls vertically.
           `relative` makes each tab's offsetLeft measure from this row. */}
+      {onOpenSessionConversation && (
+        <button
+          type="button"
+          onClick={onOpenSessionConversation}
+          title="Comments about every tab on this server"
+          className={`${tabClasses} shrink-0 border-transparent text-github-text-secondary hover:bg-github-bg-secondary hover:text-github-text-primary`}
+        >
+          All tabs
+          {sessionThreadCount > 0 && (
+            <span className="text-github-text-muted">({sessionThreadCount})</span>
+          )}
+        </button>
+      )}
       <ul
         ref={tabRowRef}
         role="list"

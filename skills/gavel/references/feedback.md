@@ -24,6 +24,13 @@ pending message. A review's name is
 `selection.reviewName`, its verdict `approval.verdict`, and its messages
 `threads[].messages[]`.
 
+The reviewer can also comment on every tab at once. Those threads are in the
+top-level `session`, which `--review` keeps, and inbox events label them
+`All tabs`. They apply to each of your reviews on the server. They take no
+verdict; answer and mark them with the `session.id` as `reviewId`, as for any
+review. A thread whose location reads `<path> (whole file)` is about that whole
+file, not one line.
+
 The top-level `cursor` is a stream checkpoint; each message's `progress.cursor` is
 its exact revision for receipts and replies. Do not swap them or use a progress
 event's stream cursor as a message revision.

@@ -40,8 +40,23 @@ export function diffSelectionsEqual(
   );
 }
 
+/**
+ * The conversation for every tab on a server. It is a review of its own, so its threads take
+ * replies, receipts and saves as a tab's do; `*` names no Git revision, so no diff has it.
+ * Conversation snapshots list it as `session`, apart from the tabs.
+ */
+export const SESSION_SELECTION: DiffSelection = { baseCommitish: '*', targetCommitish: '*' };
+
+export function isSessionSelection(selection: DiffSelection): boolean {
+  return (
+    !selection.reviewName && selection.baseCommitish === '*' && selection.targetCommitish === '*'
+  );
+}
+
 /** How inbox events, server messages, and `comment snapshot --review` name a review. */
-export function reviewLabel({ reviewName, baseCommitish, targetCommitish }: DiffSelection): string {
+export function reviewLabel(selection: DiffSelection): string {
+  if (isSessionSelection(selection)) return 'All tabs';
+  const { reviewName, baseCommitish, targetCommitish } = selection;
   return reviewName ?? `${baseCommitish}..${targetCommitish}`;
 }
 

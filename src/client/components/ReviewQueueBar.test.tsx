@@ -32,6 +32,23 @@ describe('review queue bar', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
+  it('opens the conversation for every tab, and counts its threads', () => {
+    const onOpen = vi.fn();
+    render(
+      <ReviewQueueBar
+        reviews={reviews}
+        current={reviews[0]!.selection}
+        approvals
+        onSelect={vi.fn()}
+        sessionThreadCount={2}
+        onOpenSessionConversation={onOpen}
+      />,
+    );
+    const button = within(bar()).getByRole('button', { name: 'All tabs (2)' });
+    fireEvent.click(button);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+  });
+
   it('shows a lone review that is not the open one, so it can be reached', () => {
     const onSelect = vi.fn();
     render(

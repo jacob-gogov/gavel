@@ -671,6 +671,11 @@ const definitions: Record<string, Schema> = {
           'Opaque stream checkpoint captured with this snapshot. Use it as --after only after reconciling current state; it does not acknowledge queued messages. Do not decode, sort, or use it as a message revision guard. Replay is bounded and process-local.',
       },
       reviews: array(object(snapshotReviewFields, snapshotReviewRequired)),
+      session: {
+        ...object(snapshotReviewFields, snapshotReviewRequired),
+        description:
+          'The conversation for every tab on this server, present once anyone writes in it. Its review-scope threads are about all tabs, not one review; its label is "All tabs" and it takes no verdict. Reply and mark status with its id as reviewId, as for any review.',
+      },
       deletedReviews: {
         ...array(
           object({ ...snapshotReviewFields, deletedAt: timestamp }, [

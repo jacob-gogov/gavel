@@ -20,14 +20,38 @@ Jacob's decisions (2026-12-07):
 - "Whole review" means every tab on the server, not one tab.
 - A tab comment uses the existing `scope: 'review'` thread. Make it easier to find.
 
+## As built (2026-12-07)
+
+The build differs from the plan below in these ways:
+
+- **No `session` scope.** The conversation for every tab is a review of its own,
+  `SESSION_SELECTION` (`*..*` in `src/utils/diffSelection.ts`), and its threads
+  use the `review` scope. Review ops, events, receipts, replies, and saves work
+  for it unchanged. `Conversation.snapshot()` lists it as `session`, apart from
+  `reviews`, so tab lists, recent reviews, and verdict checks skip it. The server
+  refuses a verdict and any thread that is not review-scope in it.
+- **Delivery.** It has no owner, so the inbox sends its activity to the launching
+  session, not to every owning inbox.
+- **Saving.** The store saves it as any unnamed review: it comes back after a
+  restart, and it goes with the store's normal cleanup.
+- **Loading.** A page loads it only once the server snapshot has one or the
+  reviewer clicks **All tabs**, so other pages read nothing more on each comment
+  change. The "All tabs" section of Conversation shows only then.
+- **Agents add file threads by import.** `gavel comment add` takes import JSON, not
+  flags. An import without `position` is a whole-file thread, and a reply without
+  `position` answers the newest whole-file thread of its file.
+- **Keyboard navigation** (`n` and `p`) skips file threads. Conversation and comment
+  links open the file and bring the thread into view.
+- **No unread badge** on the "All tabs" button: it shows the thread count.
+
 ## Scopes after this change
 
-| Scope     | Covers                      | Anchor                 | Where the UI shows it                      |
-| --------- | --------------------------- | ---------------------- | ------------------------------------------ |
-| `line`    | A line or range in a file   | file, side, line       | Under the line in the diff                 |
-| `file`    | One whole file in one tab   | file                   | Under the file header, above its first hunk |
-| `review`  | One tab (one named review)  | none                   | Comments panel, and a button in the tab bar |
-| `session` | Every tab on the server     | none                   | Comments panel of every tab, with a badge  |
+| Scope     | Covers                     | Anchor           | Where the UI shows it                       |
+| --------- | -------------------------- | ---------------- | ------------------------------------------- |
+| `line`    | A line or range in a file  | file, side, line | Under the line in the diff                  |
+| `file`    | One whole file in one tab  | file             | Under the file header, above its first hunk |
+| `review`  | One tab (one named review) | none             | Comments panel, and a button in the tab bar |
+| `session` | Every tab on the server    | none             | Comments panel of every tab, with a badge   |
 
 ## File threads
 

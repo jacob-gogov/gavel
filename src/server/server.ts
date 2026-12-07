@@ -98,6 +98,7 @@ import {
   createDiffSelection,
   diffSelectionsEqual,
   getDiffSelectionKey,
+  isSessionSelection,
   isWorkingTreeTarget,
   reviewLabel,
 } from '../utils/diffSelection.js';
@@ -1969,9 +1970,14 @@ export async function startServer(options: ServerOptions): Promise<{
         if (op.type === 'verdict.set') {
           const verdict = !options.shipIt
             ? ({ status: 400, body: { error: 'This server takes no verdicts' } } as const)
-            : op.verdict === 'clear'
-              ? () => clearVerdict(selection)
-              : await checkVerdict(selection, op);
+            : isSessionSelection(selection)
+              ? ({
+                  status: 400,
+                  body: { error: 'The conversation for every tab takes no verdict' },
+                } as const)
+              : op.verdict === 'clear'
+                ? () => clearVerdict(selection)
+                : await checkVerdict(selection, op);
           if (typeof verdict !== 'function') {
             results.push({ id, status: 'rejected', error: verdict.body.error });
             continue;
@@ -1979,6 +1985,14 @@ export async function startServer(options: ServerOptions): Promise<{
           verdict();
         } else {
           if (op.type === 'thread.add') {
+            if (isSessionSelection(selection) && op.thread.scope !== 'review') {
+              results.push({
+                id,
+                status: 'rejected',
+                error: 'The conversation for every tab takes only review-scope threads',
+              });
+              continue;
+            }
             try {
               resolveThreadCapture(selection, op.thread);
             } catch (error) {

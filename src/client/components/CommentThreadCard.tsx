@@ -411,6 +411,8 @@ interface CommentThreadCardProps {
   // given (the Conversation panel passes its close handler), this is called too and
   // closes the panel.
   onEscapeKeepingDraft?: () => void;
+  /** The place a review-scope thread names in its header. */
+  reviewLabel?: string;
 }
 
 export function CommentThreadCard({
@@ -432,6 +434,7 @@ export function CommentThreadCard({
   onClick,
   syntaxTheme,
   onEscapeKeepingDraft,
+  reviewLabel = 'Review conversation',
 }: CommentThreadCardProps) {
   const { status: copyStatus, copy } = useCopy();
   const contentId = useId();
@@ -567,7 +570,7 @@ export function CommentThreadCard({
             }}
           >
             {thread.scope === 'review' ? (
-              'Review conversation'
+              reviewLabel
             ) : (
               <>
                 {renderBidiText(thread.file)}
@@ -615,7 +618,7 @@ export function CommentThreadCard({
                   onReadUnread();
                 }}
                 className="inline-flex items-center justify-center rounded p-1.5 hover:bg-github-bg-primary"
-                aria-label={`Jump to ${unreadCount} unread agent message${unreadCount === 1 ? '' : 's'} in ${thread.scope === 'review' ? 'review conversation' : `${thread.file}${lineLabel}`}`}
+                aria-label={`Jump to ${unreadCount} unread agent message${unreadCount === 1 ? '' : 's'} in ${thread.scope === 'review' ? reviewLabel.toLowerCase() : `${thread.file}${lineLabel}`}`}
                 title="Jump to the first unread reply"
               >
                 <span aria-hidden="true" className="h-2.5 w-2.5 rounded-full bg-blue-500" />

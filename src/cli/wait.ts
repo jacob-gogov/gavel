@@ -86,7 +86,8 @@ async function request<T>(
 
 /** Recover work that predates the subscription without acknowledging its delivery. */
 function queuedMessages(snapshot: ConversationSnapshot): ConversationStreamEvent[] {
-  return snapshot.reviews.flatMap((review) =>
+  const reviews = snapshot.session ? [...snapshot.reviews, snapshot.session] : snapshot.reviews;
+  return reviews.flatMap((review) =>
     review.threads.flatMap((thread) =>
       thread.messages.flatMap((message): ConversationStreamEvent[] => {
         if (message.progress?.status !== 'queued') return [];

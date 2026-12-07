@@ -14,7 +14,7 @@ import type {
   ReviewWithdrawal,
 } from '../types/conversation.js';
 import type { CommentProgress, DiffCommentThread, DiffSelection } from '../types/diff.js';
-import { getDiffSelectionKey } from '../utils/diffSelection.js';
+import { getDiffSelectionKey, isSessionSelection } from '../utils/diffSelection.js';
 import type { NamedReviewMetadata } from '../types/review.js';
 import type { ReviewPresence } from './review-presence.js';
 import type { SavedReviewState } from './review-store.js';
@@ -529,9 +529,12 @@ export class Conversation {
       ...(review.capture ? { capture: { ...review.capture } } : {}),
       ...(review.withdrawal ? { withdrawal: { ...review.withdrawal } } : {}),
     });
+    const all = [...this.reviews.values()];
+    const session = all.find((review) => isSessionSelection(review.selection));
     return {
       cursor: this.cursor,
-      reviews: [...this.reviews.values()].map(describe),
+      reviews: all.filter((review) => review !== session).map(describe),
+      ...(session ? { session: describe(session) } : {}),
       ...(this.deletedReviews.length
         ? {
             deletedReviews: this.deletedReviews.map((review) => ({

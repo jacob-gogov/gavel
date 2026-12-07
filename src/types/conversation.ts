@@ -126,6 +126,8 @@ export interface ConversationSnapshot {
   store?: ReviewStoreStatus;
   cursor: string;
   reviews: ConversationSnapshotReview[];
+  /** The conversation for every tab, once anyone writes in it; never one of `reviews`. */
+  session?: ConversationSnapshotReview;
   /** Present once an agent deletes a named review on this server. */
   deletedReviews?: DeletedReview[];
 }
