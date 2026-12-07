@@ -875,39 +875,47 @@ export async function startServer(options: ServerOptions): Promise<{
     }
   });
 
+  /**
+   * Replaces a named review's capture when `expectedVersion` is still its version, carries its
+   * threads to the new capture, and tells open pages.
+   */
+  function updateNamedCapture(name: string, expectedVersion: number, capture: ReviewCapture) {
+    parser.parseStdinDiff(capture.patch);
+    const previous = namedReviews.get(name);
+    const { review, changed } = namedReviews.update(name, expectedVersion, capture);
+    if (changed && previous) carryThreads(previous, review);
+    // An identical patch keeps its version and verdict but may come from new commits.
+    if (
+      changed ||
+      review.metadata.baseCommit !== previous?.metadata.baseCommit ||
+      review.metadata.targetCommit !== previous?.metadata.targetCommit
+    ) {
+      conversation?.setCapture(review.selection, review.metadata);
+      if (currentSelection.reviewName === review.metadata.name) {
+        currentSelection = review.selection;
+        currentCommentSelection = review.selection;
+      }
+      fileWatcher.broadcast({
+        type: 'reviewCaptureChanged',
+        reviewName: review.metadata.name,
+        timestamp: new Date().toISOString(),
+      });
+    }
+    if (changed)
+      fileWatcher.broadcast({ type: 'approvalChanged', timestamp: new Date().toISOString() });
+    return { review, changed };
+  }
+
   app.post('/api/reviews/:name/capture', (req, res) => {
     try {
       const input = req.body as { expectedVersion?: unknown; capture?: unknown } | null;
       if (!input || typeof input.expectedVersion !== 'number')
         throw new NamedReviewError('Expected expectedVersion and capture', 400);
-      const capture = validateCapture(input.capture);
-      parser.parseStdinDiff(capture.patch);
-      const previous = namedReviews.get(req.params.name);
-      const { review, changed } = namedReviews.update(
+      const { review, changed } = updateNamedCapture(
         req.params.name,
         input.expectedVersion,
-        capture,
+        validateCapture(input.capture),
       );
-      if (changed && previous) carryThreads(previous, review);
-      // An identical patch keeps its version and verdict but may come from new commits.
-      if (
-        changed ||
-        review.metadata.baseCommit !== previous?.metadata.baseCommit ||
-        review.metadata.targetCommit !== previous?.metadata.targetCommit
-      ) {
-        conversation?.setCapture(review.selection, review.metadata);
-        if (currentSelection.reviewName === review.metadata.name) {
-          currentSelection = review.selection;
-          currentCommentSelection = review.selection;
-        }
-        fileWatcher.broadcast({
-          type: 'reviewCaptureChanged',
-          reviewName: review.metadata.name,
-          timestamp: new Date().toISOString(),
-        });
-      }
-      if (changed)
-        fileWatcher.broadcast({ type: 'approvalChanged', timestamp: new Date().toISOString() });
       res.json({ ...describeNamedReview(review), updated: changed });
     } catch (error) {
       reviewError(res, error);
