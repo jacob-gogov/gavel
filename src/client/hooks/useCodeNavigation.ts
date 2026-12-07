@@ -13,7 +13,8 @@ export interface CodeTarget {
   range: Range;
 }
 
-const HOVER_DELAY_MS = 300;
+// How long the pointer rests on an identifier before its hover opens, close to VS Code's feel.
+export const HOVER_DELAY_MS = 500;
 // How long the hover stays after the pointer leaves its identifier, so the pointer can cross the
 // gap, or other code, on its way into the hover card.
 export const LEAVE_DELAY_MS = 400;

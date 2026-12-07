@@ -4,6 +4,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { LspLocation } from '../../types/lsp';
 
+import { HOVER_DELAY_MS } from '../hooks/useCodeNavigation';
+
 import { CodeNavigation } from './CodeNavigation';
 
 const apiFetch = vi.hoisted(() => vi.fn());
@@ -110,7 +112,9 @@ describe('CodeNavigation', () => {
       document.caretPositionFromPoint = () =>
         ({ offsetNode: call, offset: 2 }) as unknown as CaretPosition;
       pointAt(call.parentElement!);
-      await wait(300);
+      await wait(HOVER_DELAY_MS - 1);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      await wait(1);
       await wait(0);
       expect(screen.getByText('function greet(): void')).toBeVisible();
       return screen.getByRole('tooltip');
