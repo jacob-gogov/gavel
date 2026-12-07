@@ -34,6 +34,7 @@ export function useKeyboardNavigation({
   viewedStateReady = true,
   onToggleReviewed,
   onCreateComment,
+  onEditLine,
   onDeleteAllComments,
   onShowCommentsList,
   onToggleFileTree,
@@ -483,6 +484,19 @@ export function useKeyboardNavigation({
     },
     hotkeyOptions,
     [cursor, files, onCreateComment],
+  );
+
+  // Edit the file at the cursor's line; a deleted line has no line on disk.
+  useHotkeys(
+    'e',
+    () => {
+      if (!cursor || !onEditLine) return;
+      const file = files[cursor.fileIndex];
+      const line = file?.chunks[cursor.chunkIndex]?.lines[cursor.lineIndex];
+      if (file && line?.newLineNumber !== undefined) onEditLine(file.path, line.newLineNumber);
+    },
+    hotkeyOptions,
+    [cursor, files, onEditLine],
   );
 
   // Help toggle

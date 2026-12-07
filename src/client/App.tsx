@@ -40,7 +40,11 @@ import { SESSION_CONVERSATION_ID, SessionConversation } from './components/Sessi
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
 import { ChangesSinceSwitch, RemovedPathsNotice } from './components/ChangesSince';
+import type { LspLocation } from '../types/lsp';
+
+import { CodeModal } from './components/CodeModal';
 import { CodeNavigation } from './components/CodeNavigation';
+import { EditModal } from './components/EditModal';
 import type { LspSource } from './utils/lsp';
 import { HelpModal } from './components/HelpModal';
 import { codeInFiles } from './components/LineCommentComposer';
@@ -74,7 +78,7 @@ import { filesWithDrafts, useDraftCount, type LineDraftAnchor } from './hooks/us
 import { onCopyFailure, useCopy } from './hooks/useCopy';
 import { threadLineAnchor, useCommentLinks } from './hooks/useCommentLinks';
 import { useDiffComments } from './hooks/useDiffComments';
-import { useExpandedLines, type MergedChunk } from './hooks/useExpandedLines';
+import { blobUrl, useExpandedLines, type MergedChunk } from './hooks/useExpandedLines';
 import { useFileWatch } from './hooks/useFileWatch';
 import { useInboxDelivery } from './hooks/useInboxDelivery';
 import { useKeyboardNavigation } from './hooks/useKeyboardNavigation';
@@ -931,6 +935,19 @@ function App() {
     if (!targetCommitish || targetCommitish === 'stdin') return null;
     return { ref: targetCommitish };
   }, [codeReviewName, codeReviewVersion, targetCommitish]);
+  // The code modal: read-only, or the editor for a working-tree tab.
+  const [codeView, setCodeView] = useState<{ location: LspLocation; edit: boolean } | null>(null);
+  const openCode = useCallback(
+    (location: LspLocation) => setCodeView({ location, edit: false }),
+    [],
+  );
+  const editFile = useCallback(
+    (path: string, line: number) =>
+      setCodeView({ location: { path, line, column: 0, endLine: line, endColumn: 0 }, edit: true }),
+    [],
+  );
+  const closeCode = useCallback(() => setCodeView(null), []);
+  const editable = diffData?.editable === true;
 
   const filesByPath = useMemo(() => {
     const map = new Map<string, DiffResponse['files'][number]>();
@@ -1313,6 +1330,7 @@ function App() {
       viewedStateReady,
       onToggleReviewed: toggleFileReviewed,
       getHoveredFileIndex,
+      onEditLine: editable ? editFile : undefined,
       onCreateComment: () => {
         if (cursor) {
           setCommentTrigger({
@@ -2285,6 +2303,16 @@ function App() {
   const allFilesViewed =
     diffData.files.length > 0 && viewedFilesInDiffCount === diffData.files.length;
   const canOpenInEditor = diffData.openInEditorAvailable !== false;
+  /** The diff's old side of `path` for the editor, when the diff shows the file. */
+  const originalUrl = (path: string) => {
+    const file = diffData.files.find((candidate) => candidate.path === path);
+    if (!file) return undefined;
+    const { capture } = diffData;
+    return blobUrl(
+      file.oldPath ?? file.path,
+      capture ? { capture, side: 'old' } : { ref: diffData.baseCommitish ?? 'HEAD' },
+    );
+  };
 
   return (
     <ReviewProviders
@@ -2730,6 +2758,7 @@ function App() {
                       onRemoveMessage={removeMessage}
                       onUpdateMessage={updateMessage}
                       onOpenInEditor={canOpenInEditor ? handleOpenInEditor : undefined}
+                      onEditFile={editable ? editFile : undefined}
                       syntaxTheme={settings.syntaxTheme}
                       baseCommitish={diffData.baseCommitish}
                       targetCommitish={diffData.targetCommitish}
@@ -2797,10 +2826,29 @@ function App() {
         )}
 
         <HelpModal isOpen={isHelpOpen} onClose={() => setIsHelpOpen(false)} />
-        <CodeNavigation
-          source={codeSource}
-          workingTree={targetCommitish === '.' || targetCommitish === 'working'}
-        />
+        <CodeNavigation source={codeSource} onOpen={openCode} paused={codeView !== null} />
+        {codeView && !codeView.edit && (
+          <CodeModal
+            location={codeView.location}
+            note={
+              targetCommitish === '.' || targetCommitish === 'working'
+                ? undefined
+                : 'From the working tree, which can differ from the diff'
+            }
+            onEdit={editable ? (location) => setCodeView({ location, edit: true }) : undefined}
+            onClose={closeCode}
+          />
+        )}
+        {codeView?.edit && commentSessionQueryString && (
+          <EditModal
+            location={codeView.location}
+            originalUrl={originalUrl(codeView.location.path)}
+            sessionQuery={commentSessionQueryString}
+            onOpen={openCode}
+            onSaved={reload}
+            onClose={closeCode}
+          />
+        )}
         {aboutSlide.rendered && (
           <AboutPanel
             key={aboutSlide.openings}

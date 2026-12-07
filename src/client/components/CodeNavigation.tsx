@@ -10,7 +10,6 @@ import {
 } from '../hooks/useCodeNavigation';
 import { fetchLspStatus, fetchWorkingFile, lspRequest, type LspSource } from '../utils/lsp';
 
-import { CodeModal } from './CodeModal';
 import { CommentBodyRenderer } from './CommentBodyRenderer';
 
 const FLASH_CLASS = 'code-nav-flash';
@@ -37,24 +36,26 @@ interface ReferencesState {
 interface CodeNavigationProps {
   /** Where the server reads the diff's new side; null when the diff has none, as for stdin. */
   source: LspSource | null;
-  /** The diff's new side is the working tree, which the code modal shows. */
-  workingTree: boolean;
+  /** Shows a location the tab does not render, in the code modal. */
+  onOpen: (location: LspLocation) => void;
+  /** The code modal is open, so the diff's hover and keys rest. */
+  paused: boolean;
 }
 
 /**
  * TypeScript hover, Cmd+click to the definition, and Shift+F12 for references in the diff. A
  * definition in a line the tab renders scrolls there; any other opens the code modal.
  */
-export function CodeNavigation({ source, workingTree }: CodeNavigationProps) {
+export function CodeNavigation({ source, onOpen, paused }: CodeNavigationProps) {
   const [status, setStatus] = useState<LspStatus>('unavailable');
   const [hover, setHover] = useState<HoverState | null>(null);
   const [references, setReferences] = useState<ReferencesState | null>(null);
-  const [modal, setModal] = useState<LspLocation | null>(null);
   const pending = useRef<AbortController | null>(null);
 
   useEffect(() => {
     if (!source) return;
-    void fetchLspStatus().then(setStatus);
+    // A server that cannot say its status offers no navigation.
+    fetchLspStatus().then(setStatus, () => setStatus('unavailable'));
   }, [source]);
 
   const request = useCallback(
@@ -67,16 +68,19 @@ export function CodeNavigation({ source, workingTree }: CodeNavigationProps) {
     [source],
   );
 
-  const navigate = useCallback((location: LspLocation) => {
-    const line = diffLineAt(location);
-    if (!line) {
-      setModal(location);
-      return;
-    }
-    line.scrollIntoView({ block: 'center' });
-    line.classList.add(FLASH_CLASS);
-    setTimeout(() => line.classList.remove(FLASH_CLASS), FLASH_MS);
-  }, []);
+  const navigate = useCallback(
+    (location: LspLocation) => {
+      const line = diffLineAt(location);
+      if (!line) {
+        onOpen(location);
+        return;
+      }
+      line.scrollIntoView({ block: 'center' });
+      line.classList.add(FLASH_CLASS);
+      setTimeout(() => line.classList.remove(FLASH_CLASS), FLASH_MS);
+    },
+    [onOpen],
+  );
 
   const showHover = useCallback(
     (target: CodeTarget) => {
@@ -136,7 +140,7 @@ export function CodeNavigation({ source, workingTree }: CodeNavigationProps) {
   );
 
   useCodeNavigation({
-    enabled: source !== null && status !== 'unavailable' && modal === null,
+    enabled: source !== null && status !== 'unavailable' && !paused,
     onHover: showHover,
     onLeave: () => {
       pending.current?.abort();
@@ -161,13 +165,6 @@ export function CodeNavigation({ source, workingTree }: CodeNavigationProps) {
           references={references}
           onNavigate={navigate}
           onClose={() => setReferences(null)}
-        />
-      )}
-      {modal && (
-        <CodeModal
-          location={modal}
-          note={workingTree ? undefined : 'From the working tree, which can differ from the diff'}
-          onClose={() => setModal(null)}
         />
       )}
     </>

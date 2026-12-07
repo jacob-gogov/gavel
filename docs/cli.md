@@ -173,6 +173,15 @@ The TypeScript language server that answers hover, Cmd+click, and Shift+F12 in t
 web UI is off for stdin diffs, which have no repository, and when `--host` names a
 host other than loopback.
 
+## Edit files
+
+The web UI edits files only in a working-tree diff: the `.` or `working` target, or
+a named review captured from the working tree. Saves are off for stdin diffs and
+when `--host` names a host other than loopback. A save sends a `file.edited`
+event, which `gavel wait` and the session inbox report. Its `patch` is the
+reviewer's change. Its `capture` names the recaptured review version, or
+`recaptureSkipped` says that HEAD moved and the agent must run `review update`.
+
 ## Open in editor
 
 Set `GAVEL_EDITOR` before starting gavel: `vscode` (default), `cursor`, `zed`,

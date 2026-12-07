@@ -39,6 +39,7 @@ does not prove a working-tree capture: a patch imported with `gavel - --review`
 `captureWorkingTree`, `captureRevisions`, and the patch import. Require it in
 `validateCapture`. The fork keeps no compatibility path for older saved captures
 (see `AGENTS.md`).
+
 - The file exists on the new side and is not binary, conflicted, or a submodule.
 - The server binds to loopback.
 - The file's working-tree content matches the new side of the diff. If not, the
@@ -176,3 +177,45 @@ Extend `CodeModal` from the language-server plan with an edit mode:
 - Editing commits, ranges, PRs, or stdin patches.
 - Creating, deleting, or renaming files from the editor.
 - Editing more than one file in one modal session.
+
+## As built (2026-12-07)
+
+- The server decides edit access per request from the tab's selection, the same
+  query string the comment routes take, so the `PUT` body has no `review` field.
+  `/api/diff` returns `editable`, and the client shows the edit actions from it.
+- A capture's `source` is required; the patch import sets `patch`.
+  `NamedReviewMetadata` does not carry it.
+- The editor is its own component, `EditModal`, beside the read-only `CodeModal`.
+  App holds the open location and the mode. `CodeNavigation` reports a location
+  through `onOpen` and rests while either modal is open.
+- Entry points: a pencil in `DiffViewerHeader` (first added line, or the first
+  hunk's start), the `e` key on a line with a new-side number, and **Edit** in the
+  read-only modal at its cursor. `DiffQuickMenu` is the revision menu, so it has no
+  entry. The header button has one label; the warning that the file differs from
+  the capture is a bar in the modal, from the `captureDiffers` field of the read.
+- For a file the diff does not show, the old side is the file as the editor
+  opened it, so the diff shows only the reviewer's changes.
+- Diagnostics use tsserver's synchronous diagnostics requests through
+  `workspace/executeCommand`. Published diagnostics name no document version, so
+  a late publish for older content could pass for the current content's.
+- Monaco providers register for the `file` scheme only. The old side's model uses
+  another scheme, so the language server never receives the old content.
+- A definition in another file opens the read-only modal, after a prompt when
+  the editor has unsaved changes.
+- After a save, the server clears its diff cache and the client reloads the diff.
+  The file watcher clears the cache only after its delay, so a reload right after
+  the save showed the old diff.
+- `SessionInbox` sends `file.edited` with the patch and an instruction to keep the
+  change, or to run `review update` when HEAD moved. A verdict removes only a
+  queued approval message, never a queued edit.
+- `comment snapshot` holds state, not events, so it does not list `file.edited`.
+  `gavel wait` and the inbox report it.
+- The theme follows the resolved appearance (`vs` or `vs-dark`). The font size is
+  13 px, as in the read-only modal; the appearance font is not applied.
+- Thread carrying after a recapture runs through `updateNamedCapture`, which the
+  existing capture-update tests cover; no new test covers it for a save.
+- No Playwright test. Verified in Chrome on a scratch repository: the header
+  pencil and `e` open at the right line; completion, type errors, Escape on the
+  suggest widget, Cmd+S, and Cmd+Enter work; a change on disk shows the conflict
+  bar, and **Load disk version** loads it; the diff reloads after a save; **Edit**
+  in the read-only modal opens a file outside the diff.

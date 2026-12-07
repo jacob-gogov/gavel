@@ -1514,6 +1514,8 @@ export async function startServer(options: ServerOptions): Promise<{
     // A named review takes the saved file's new changes in place of its old ones, unless HEAD
     // moved since its capture: the agent then updates the review itself.
     async onSaved({ path, before, after, request }) {
+      // The watcher drops cached diffs only after its delay; the editor reloads the diff at once.
+      invalidateCache();
       const selection = getCommentSelectionFromQuery(request.query as Record<string, unknown>);
       let recapture: { capture?: NamedReviewMetadata; recaptureSkipped?: true } = {};
       if (selection.reviewName !== undefined) {

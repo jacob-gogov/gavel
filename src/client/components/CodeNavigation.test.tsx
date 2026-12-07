@@ -8,12 +8,6 @@ import { CodeNavigation } from './CodeNavigation';
 
 const apiFetch = vi.hoisted(() => vi.fn());
 vi.mock('../utils/accessToken', () => ({ apiFetch }));
-// Monaco does not run in happy-dom; the modal's props tell where it opened.
-vi.mock('./CodeModal', () => ({
-  CodeModal: ({ location }: { location: LspLocation }) => (
-    <div role="dialog">{`${location.path}:${location.line}`}</div>
-  ),
-}));
 
 const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
 
@@ -61,20 +55,21 @@ describe('CodeNavigation', () => {
       url === '/api/lsp/status' ? json({ status: 'idle' }) : json([definition]),
     );
     const call = renderDiff();
-    const view = render(
+    const onOpen = vi.fn();
+    render(
       <HotkeysProvider initiallyActiveScopes={['navigation']}>
-        <CodeNavigation source={{ ref: '.' }} workingTree />
+        <CodeNavigation source={{ ref: '.' }} onOpen={onOpen} paused={false} />
       </HotkeysProvider>,
       { container: document.body.appendChild(document.createElement('div')) },
     );
     await vi.waitFor(() => expect(apiFetch).toHaveBeenCalledWith('/api/lsp/status'));
     // The hook listens once the status says the server can start.
     await act(async () => {});
-    return { call, view };
+    return { call, onOpen };
   }
 
   it('scrolls to a definition the diff shows and flashes its line', async () => {
-    const { call, view } = await mount({
+    const { call, onOpen } = await mount({
       path: 'greet.ts',
       line: 1,
       column: 16,
@@ -85,20 +80,15 @@ describe('CodeNavigation', () => {
     const target = document.querySelector<HTMLElement>('[data-lsp-line="1"]')!;
     await vi.waitFor(() => expect(target.classList.contains('code-nav-flash')).toBe(true));
     expect(target.scrollIntoView).toHaveBeenCalled();
-    expect(view.queryByRole('dialog')).toBeNull();
+    expect(onOpen).not.toHaveBeenCalled();
     const [, init] = apiFetch.mock.calls.find(([url]) => url === '/api/lsp/definition')!;
     expect(JSON.parse(init.body)).toEqual({ path: 'main.ts', line: 3, column: 0, ref: '.' });
   });
 
   it('opens the code modal for a definition outside the diff', async () => {
-    const { call, view } = await mount({
-      path: 'lib/other.ts',
-      line: 40,
-      column: 2,
-      endLine: 40,
-      endColumn: 7,
-    });
+    const definition = { path: 'lib/other.ts', line: 40, column: 2, endLine: 40, endColumn: 7 };
+    const { call, onOpen } = await mount(definition);
     cmdClickOn(call, 2);
-    await vi.waitFor(() => expect(view.getByRole('dialog')).toHaveTextContent('lib/other.ts:40'));
+    await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith(definition));
   });
 });

@@ -43,6 +43,8 @@ export interface UseKeyboardNavigationProps {
   viewedStateReady?: boolean;
   onToggleReviewed: (filePath: string) => void;
   onCreateComment?: () => void;
+  /** Opens the file at the cursor's new-side line in the editor. */
+  onEditLine?: ((filePath: string, lineNumber: number) => void) | undefined;
   onDeleteAllComments?: () => void;
   onShowCommentsList?: () => void;
   onToggleFileTree?: () => void;

@@ -1,6 +1,6 @@
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
-import type { LspHover, LspLocation } from '../../types/lsp';
+import type { LspCompletionItem, LspHover, LspLocation, LspSignatureHelp } from '../../types/lsp';
 
 import { fetchWorkingFile, lspRequest } from './lsp';
 
@@ -57,24 +57,107 @@ async function toMonacoLocations(monaco: MonacoApi, locations: LspLocation[]) {
   }));
 }
 
+/** LSP's completion kinds by number, named as Monaco names them. */
+const LSP_COMPLETION_KINDS = [
+  undefined,
+  'Text',
+  'Method',
+  'Function',
+  'Constructor',
+  'Field',
+  'Variable',
+  'Class',
+  'Interface',
+  'Module',
+  'Property',
+  'Unit',
+  'Value',
+  'Enum',
+  'Keyword',
+  'Snippet',
+  'Color',
+  'File',
+  'Reference',
+  'Folder',
+  'EnumMember',
+  'Constant',
+  'Struct',
+  'Event',
+  'Operator',
+  'TypeParameter',
+] as const;
+
+function completionKind(monaco: MonacoApi, kind: number | undefined) {
+  const name = kind === undefined ? undefined : LSP_COMPLETION_KINDS[kind];
+  return monaco.languages.CompletionItemKind[name ?? 'Text'];
+}
+
 function registerProviders(monaco: MonacoApi) {
-  for (const language of ['typescript', 'javascript']) {
-    monaco.languages.registerHoverProvider(language, {
+  // Only the repository's files: the edit modal's old side is another scheme, and the language
+  // server holds one content per path.
+  for (const selector of [
+    { language: 'typescript', scheme: 'file' },
+    { language: 'javascript', scheme: 'file' },
+  ]) {
+    monaco.languages.registerHoverProvider(selector, {
       async provideHover(model, at) {
         const hover = await lspRequest<LspHover | null>('hover', position(model, at));
         return hover ? { contents: [{ value: hover.markdown }] } : null;
       },
     });
-    monaco.languages.registerDefinitionProvider(language, {
+    monaco.languages.registerDefinitionProvider(selector, {
       async provideDefinition(model, at) {
         const locations = await lspRequest<LspLocation[]>('definition', position(model, at));
         return toMonacoLocations(monaco, locations);
       },
     });
-    monaco.languages.registerReferenceProvider(language, {
+    monaco.languages.registerReferenceProvider(selector, {
       async provideReferences(model, at) {
         const locations = await lspRequest<LspLocation[]>('references', position(model, at));
         return toMonacoLocations(monaco, locations);
+      },
+    });
+    monaco.languages.registerCompletionItemProvider(selector, {
+      triggerCharacters: ['.', '"', "'", '/', '@', '<'],
+      async provideCompletionItems(model, at) {
+        const items = await lspRequest<LspCompletionItem[]>('completion', position(model, at));
+        const word = model.getWordUntilPosition(at);
+        const range = new monaco.Range(at.lineNumber, word.startColumn, at.lineNumber, at.column);
+        return {
+          suggestions: items.map((item) => ({
+            label: item.label,
+            kind: completionKind(monaco, item.kind),
+            detail: item.detail,
+            documentation: item.documentation && { value: item.documentation },
+            sortText: item.sortText,
+            filterText: item.filterText,
+            insertText: item.insertText,
+            range,
+          })),
+        };
+      },
+    });
+    monaco.languages.registerSignatureHelpProvider(selector, {
+      signatureHelpTriggerCharacters: ['(', ','],
+      signatureHelpRetriggerCharacters: [')'],
+      async provideSignatureHelp(model, at) {
+        const help = await lspRequest<LspSignatureHelp | null>(
+          'signatureHelp',
+          position(model, at),
+        );
+        if (!help) return null;
+        return {
+          value: {
+            activeSignature: help.activeSignature,
+            activeParameter: help.activeParameter,
+            signatures: help.signatures.map((signature) => ({
+              label: signature.label,
+              documentation: signature.documentation && { value: signature.documentation },
+              parameters: signature.parameters,
+            })),
+          },
+          dispose() {},
+        };
       },
     });
   }

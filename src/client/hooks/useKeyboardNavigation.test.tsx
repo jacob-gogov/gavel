@@ -1526,6 +1526,48 @@ describe('useKeyboardNavigation', () => {
     });
   });
 
+  describe('Edit (e)', () => {
+    it('opens the editor at the new-side line of the cursor, and not on a deleted line', async () => {
+      const user = userEvent.setup();
+      const onEditLine = vi.fn();
+      const { result } = renderHook(
+        () =>
+          useKeyboardNavigation({
+            files: mockFiles,
+            comments: [],
+            viewMode: 'unified',
+            onToggleReviewed: vi.fn(),
+            reviewedFiles: new Set<string>(),
+            collapsedFiles: new Set<string>(),
+            onEditLine,
+          }),
+        { wrapper },
+      );
+
+      act(() => {
+        result.current.setCursorPosition({
+          fileIndex: 0,
+          chunkIndex: 0,
+          lineIndex: 0,
+          side: 'left',
+        });
+      });
+      await user.keyboard('e');
+      expect(onEditLine).not.toHaveBeenCalled();
+
+      act(() => {
+        result.current.setCursorPosition({
+          fileIndex: 0,
+          chunkIndex: 0,
+          lineIndex: 2,
+          side: 'right',
+        });
+      });
+      await user.keyboard('e');
+      expect(onEditLine).toHaveBeenCalledWith('file1.js', 2);
+    });
+  });
+
   describe('Side Switching (h/l)', () => {
     it('should switch to left side with h key', async () => {
       const user = userEvent.setup();

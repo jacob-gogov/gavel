@@ -98,6 +98,28 @@ TypeScript 6. The server reads the diff's new side for the open file and the
 working tree for every other file. The language server is off for stdin diffs and
 when gavel listens on a host other than loopback.
 
+### Edit files
+
+In a working-tree diff (`gavel .`, or a named review captured from the working
+tree), you can change a file in the browser:
+
+- Choose the pencil in a file's header to open the editor at the file's first
+  changed line, or press `e` on a line.
+- In the read-only editor, choose **Edit** to edit the shown file.
+
+The editor is a full-screen diff: the diff's old side against the file on disk.
+Choose **Side by side** to see the two sides apart. Hover, completion, signature
+help, go to definition, and type errors come from the language server. Cmd+S
+saves, and Cmd+Enter saves and closes. Escape closes, and asks first when you
+have unsaved changes.
+
+A save writes the working-tree file. If the file changed on disk since you
+opened it, gavel writes nothing and shows the disk version against yours. Choose
+**Load disk version** or **Overwrite**. After a save, a named review takes the
+saved file's full changes, and the agent gets a `file.edited` event with your
+patch. Editing is off for commits, ranges, stdin diffs, imported patches, Git's
+ignored files, and when gavel listens on a host other than loopback.
+
 ### Open a diff yourself
 
 ```sh

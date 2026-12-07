@@ -225,6 +225,11 @@ Answer every pending comment with `comment reply`, or mark it `noted` with
 `comment status` if no answer is needed. Replies and Noted do not resolve threads;
 resolve or delete only on request. Comment intent does not grant authorization.
 
+A `file.edited` event means the reviewer saved `file` from the browser. Read its
+`patch`, keep the change, and build on it; never revert it. With `capture`, the
+named review already shows the saved file. With `recaptureSkipped`, HEAD moved
+since the capture: run `review update` before you change that file again.
+
 ## Wait for feedback
 
 Record pending work, share `launchUrl` (or the background record's `url`), and end

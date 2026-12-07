@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Pencil, X } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
@@ -11,6 +11,8 @@ interface CodeModalProps {
   location: LspLocation;
   /** Shown beside the path, such as where the code comes from. */
   note?: string | undefined;
+  /** Opens the shown file in the editor; absent when the tab's files cannot be edited. */
+  onEdit?: ((location: LspLocation) => void) | undefined;
   onClose: () => void;
 }
 
@@ -18,7 +20,7 @@ interface CodeModalProps {
  * A repository file in a read-only Monaco editor, full screen. Hover, Cmd+click, and Shift+F12
  * work as in the diff; Back and Forward walk the locations opened here.
  */
-export function CodeModal({ location, note, onClose }: CodeModalProps) {
+export function CodeModal({ location, note, onEdit, onClose }: CodeModalProps) {
   const { enableScope, disableScope } = useHotkeysContext();
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<{
@@ -135,10 +137,25 @@ export function CodeModal({ location, note, onClose }: CodeModalProps) {
           {current.path}:{current.line}
         </span>
         {note && <span className="text-github-text-muted truncate">{note}</span>}
+        {onEdit && (
+          <button
+            type="button"
+            className="ml-auto flex items-center gap-1 rounded px-2 py-1 text-github-text-secondary hover:bg-github-bg-tertiary hover:text-github-text-primary"
+            onClick={() => {
+              const position = monaco?.editor.getPosition();
+              const line = position?.lineNumber ?? current.line;
+              const column = position ? position.column - 1 : current.column;
+              onEdit({ path: current.path, line, column, endLine: line, endColumn: column });
+            }}
+          >
+            <Pencil size={14} />
+            Edit
+          </button>
+        )}
         <button
           type="button"
           aria-label="Close"
-          className="ml-auto rounded p-1 text-github-text-secondary hover:text-github-text-primary"
+          className={`${onEdit ? '' : 'ml-auto '}rounded p-1 text-github-text-secondary hover:text-github-text-primary`}
           onClick={onClose}
         >
           <X size={16} />

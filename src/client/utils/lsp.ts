@@ -35,3 +35,62 @@ export async function fetchWorkingFile(path: string): Promise<string> {
   if (!response.ok) throw new Error(`Cannot read ${path}`);
   return response.text();
 }
+
+function worktreeFileUrl(path: string, sessionQuery: string) {
+  return `/api/worktree-file/${path.split('/').map(encodeURIComponent).join('/')}?${sessionQuery}`;
+}
+
+/** A working-tree file as the editor reads it; `digest` names the content a save starts from. */
+export interface WorktreeFile {
+  content: string;
+  digest: string;
+  /** A named review holds other changes of this file than the disk has. */
+  captureDiffers?: boolean;
+}
+
+async function errorOf(response: Response): Promise<Error> {
+  return new Error(((await response.json()) as { error: string }).error);
+}
+
+/** `sessionQuery` names the tab, which decides whether its files can be edited. */
+export async function readWorktreeFile(path: string, sessionQuery: string): Promise<WorktreeFile> {
+  const response = await apiFetch(worktreeFileUrl(path, sessionQuery));
+  if (!response.ok) throw await errorOf(response);
+  return (await response.json()) as WorktreeFile;
+}
+
+export type WorktreeFileSaveResult =
+  | { saved: true; digest: string; recaptureSkipped?: true }
+  /** The file changed on disk since `baseDigest`; nothing was written. */
+  | { saved: false; disk: { content: string; digest: string } };
+
+export async function saveWorktreeFile(
+  path: string,
+  sessionQuery: string,
+  content: string,
+  baseDigest: string,
+): Promise<WorktreeFileSaveResult> {
+  const response = await apiFetch(worktreeFileUrl(path, sessionQuery), {
+    method: 'PUT',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ content, baseDigest }),
+  });
+  if (response.status === 409) {
+    const { content: diskContent, digest } = (await response.json()) as WorktreeFile;
+    return { saved: false, disk: { content: diskContent, digest } };
+  }
+  if (!response.ok) throw await errorOf(response);
+  const { digest, recaptureSkipped } = (await response.json()) as {
+    digest: string;
+    recaptureSkipped?: true;
+  };
+  return recaptureSkipped ? { saved: true, digest, recaptureSkipped } : { saved: true, digest };
+}
+
+/** The content at a `/api/blob` URL; '' when the file does not exist there, as for a new file. */
+export async function fetchBlob(url: string): Promise<string> {
+  const response = await apiFetch(url);
+  if (response.status === 404) return '';
+  if (!response.ok) throw await errorOf(response);
+  return response.text();
+}

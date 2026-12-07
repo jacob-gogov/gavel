@@ -174,7 +174,6 @@ export class LanguageServer {
     };
   }
 
-  /** The last diagnostics the server published for the file, after opening it with `content`. */
   /**
    * The syntax and type errors of `content`. The server's published diagnostics name no document
    * version, so a late publish for older content could pass for this content's; tsserver's

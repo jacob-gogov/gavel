@@ -12,6 +12,7 @@ import {
   FileX,
   FoldVertical,
   MessageSquarePlus,
+  Pencil,
   Square,
   UnfoldVertical,
 } from 'lucide-react';
@@ -50,6 +51,8 @@ interface DiffViewerHeaderProps {
   onToggleReviewed: (path: string) => void;
   /** Opens the file in the configured editor; absent when there is no editor or file. */
   onOpenInEditor?: () => void;
+  /** Opens the file in gavel's editor. */
+  onEdit?: (() => void) | undefined;
   /** Opens the comment form for the whole file; absent when the file takes no comments. */
   onCommentOnFile?: () => void;
   /** The repository's absolute root, for copying the full path; absent for a piped diff. */
@@ -97,6 +100,7 @@ export const DiffViewerHeader = ({
   onToggleAllCollapsed,
   onToggleReviewed,
   onOpenInEditor,
+  onEdit,
   onCommentOnFile,
   repositoryPath,
 }: DiffViewerHeaderProps) => {
@@ -182,6 +186,16 @@ export const DiffViewerHeader = ({
                 aria-label="Open file in editor"
               >
                 <ExternalLink size={14} />
+              </button>
+            )}
+            {onEdit && (
+              <button
+                className={`${HIT_SLOP} shrink-0 bg-transparent border-none cursor-pointer px-1.5 py-1 rounded text-sm transition-all hover:bg-github-bg-tertiary text-github-text-secondary hover:text-github-text-primary`}
+                onClick={onEdit}
+                title="Edit the file here (e on a line)"
+                aria-label="Edit file"
+              >
+                <Pencil size={14} />
               </button>
             )}
             {onCommentOnFile && (

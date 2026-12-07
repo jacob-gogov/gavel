@@ -57,6 +57,8 @@ interface DiffViewerProps {
   onUpdateMessage: (threadId: string, messageId: string, newBody: string) => void;
 
   onOpenInEditor?: (filePath: string, lineNumber: number) => void;
+  /** Opens the file in gavel's editor at a line; absent when the tab cannot be edited. */
+  onEditFile?: ((filePath: string, lineNumber: number) => void) | undefined;
   syntaxTheme?: AppearanceSettings['syntaxTheme'];
   baseCommitish?: string;
   targetCommitish?: string;
@@ -203,6 +205,15 @@ const HEADER_ONLY_NOTES: Partial<Record<DiffFile['status'], string>> = {
   modified: 'File mode changed.',
 };
 
+/** The first added line of `file`, or its first hunk's start when it adds none. */
+function firstChangedLine(file: DiffFile): number {
+  for (const chunk of file.chunks) {
+    const added = chunk.lines.find((line) => line.type === 'add');
+    if (added?.newLineNumber !== undefined) return added.newLineNumber;
+  }
+  return file.chunks[0]?.newStart ?? 1;
+}
+
 export const DiffViewer = memo(function DiffViewer({
   file,
   threads,
@@ -228,6 +239,7 @@ export const DiffViewer = memo(function DiffViewer({
   onUpdateMessage,
 
   onOpenInEditor,
+  onEditFile,
   syntaxTheme,
   baseCommitish,
   targetCommitish,
@@ -479,6 +491,11 @@ export const DiffViewer = memo(function DiffViewer({
         onOpenInEditor={
           onOpenInEditor && file.status !== 'deleted'
             ? () => onOpenInEditor(file.path, file.chunks[0]?.newStart ?? 1)
+            : undefined
+        }
+        onEdit={
+          onEditFile && file.status !== 'deleted' && !file.isBinary && !file.conflicted
+            ? () => onEditFile(file.path, firstChangedLine(file))
             : undefined
         }
         onCommentOnFile={() => {
