@@ -574,6 +574,12 @@ tr.drag-selected-last td::after {
   border-radius: 2px;
 }
 
+/* Every line of a new file is an addition, so its rows show no green; the + marks stay. */
+.diff-file-added [data-diff-line-row].bg-diff-addition-bg,
+.diff-file-added [data-diff-line-row] .bg-diff-addition-bg {
+  background-color: transparent;
+}
+
 /* The editor's gutter marks of lines that differ from the diff's old side. */
 .edit-gutter-added,
 .edit-gutter-changed {

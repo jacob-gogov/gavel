@@ -261,6 +261,16 @@ describe('DiffViewer header', () => {
     );
     expect(screen.queryByRole('button', { name: 'Open file in editor' })).toBeNull();
   });
+
+  it('marks the body of a new file, whose rows then show no green', () => {
+    const run = vi.fn(async () => {});
+    const view = renderViewer(run, mergedChunks, run, null, { ...file, status: 'added' });
+    expect(view.container.querySelector('.diff-file-added [data-diff-line-row]')).not.toBeNull();
+    view.unmount();
+
+    const modified = renderViewer(run);
+    expect(modified.container.querySelector('.diff-file-added')).toBeNull();
+  });
 });
 
 describe('DiffViewer in a named review', () => {

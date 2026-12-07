@@ -524,7 +524,7 @@ export const DiffViewer = memo(function DiffViewer({
 
       {!isCollapsed && (
         <FileLevelTokensProvider value={fileLevelTokens}>
-          <div className="overflow-y-auto">
+          <div className={`overflow-y-auto ${file.status === 'added' ? 'diff-file-added' : ''}`}>
             {headerOnlyNote ? (
               <div className="p-4 text-github-text-muted text-sm">{headerOnlyNote}</div>
             ) : (
