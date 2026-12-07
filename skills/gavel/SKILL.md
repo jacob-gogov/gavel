@@ -227,8 +227,11 @@ resolve or delete only on request. Comment intent does not grant authorization.
 
 A `file.edited` event means the reviewer saved `file` from the browser. Read its
 `patch`, keep the change, and build on it; never revert it. With `capture`, the
-named review already shows the saved file. With `recaptureSkipped`, HEAD moved
-since the capture: run `review update` before you change that file again.
+named review already shows the saved file. With `recaptureSkipped: head-moved`,
+HEAD moved since the capture: run `review update` before you change that file
+again. With `recaptureSkipped: not-working-tree`, the review shows commits or a
+patch, and the change is only in the working tree: put it in the commit or branch
+that owns the reviewed lines, then update the review.
 
 ## Wait for feedback
 

@@ -175,12 +175,14 @@ host other than loopback.
 
 ## Edit files
 
-The web UI edits files only in a working-tree diff: the `.` or `working` target, or
-a named review captured from the working tree. Saves are off for stdin diffs and
-when `--host` names a host other than loopback. A save sends a `file.edited`
-event, which `gavel wait` and the session inbox report. Its `patch` is the
-reviewer's change. Its `capture` names the recaptured review version, or
-`recaptureSkipped` says that HEAD moved and the agent must run `review update`.
+The web UI edits working-tree files from any diff of a repository. Saves are off
+for stdin diffs and when `--host` names a host other than loopback. A save sends a
+`file.edited` event, which `gavel wait` and the session inbox report. Its `patch`
+is the reviewer's change. Its `capture` names the recaptured review version.
+Otherwise `recaptureSkipped` says why the review did not change: `head-moved`
+means that HEAD moved, so the agent must run `review update`. `not-working-tree`
+means that the review shows commits or a patch, so the agent puts the change in
+the commit or branch that owns the reviewed lines, then updates the review.
 
 ## Open in editor
 

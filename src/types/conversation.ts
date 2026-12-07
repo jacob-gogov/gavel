@@ -222,10 +222,13 @@ export interface FileEditedEvent {
   patch: string;
   /** The named review's capture after the server recaptured the file. */
   capture?: NamedReviewMetadata;
-  /** A named review the server could not recapture, because HEAD moved since its capture. */
-  recaptureSkipped?: true;
+  /** Why the tab does not show the saved file: HEAD moved since its capture, or it shows commits or a patch. */
+  recaptureSkipped?: RecaptureSkipped;
   timestamp: string;
 }
+
+/** Why a save did not change what a tab shows. */
+export type RecaptureSkipped = 'head-moved' | 'not-working-tree';
 
 export type ConversationStreamEvent =
   | FileEditedEvent

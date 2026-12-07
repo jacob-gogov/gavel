@@ -12,6 +12,7 @@ import type {
   ReviewStoreStatus,
   ReviewVerdict,
   ReviewWithdrawal,
+  RecaptureSkipped,
 } from '../types/conversation.js';
 import type { CommentProgress, DiffCommentThread, DiffSelection } from '../types/diff.js';
 import { getDiffSelectionKey, isSessionSelection } from '../utils/diffSelection.js';
@@ -297,7 +298,12 @@ export class Conversation {
   /** Records that the reviewer saved `file` from the browser's editor. */
   recordFileEdit(
     selection: DiffSelection,
-    edit: { file: string; patch: string; capture?: NamedReviewMetadata; recaptureSkipped?: true },
+    edit: {
+      file: string;
+      patch: string;
+      capture?: NamedReviewMetadata;
+      recaptureSkipped?: RecaptureSkipped;
+    },
   ): void {
     const review = this.getReview(selection);
     this.sequence += 1;

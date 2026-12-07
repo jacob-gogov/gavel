@@ -1,3 +1,4 @@
+import type { RecaptureSkipped } from '../../types/conversation';
 import type { LspMethod, LspRequest, LspStatus } from '../../types/lsp';
 
 import { apiFetch } from './accessToken';
@@ -44,8 +45,10 @@ function worktreeFileUrl(path: string, sessionQuery: string) {
 export interface WorktreeFile {
   content: string;
   digest: string;
-  /** A named review holds other changes of this file than the disk has. */
+  /** The tab shows other content of this file than the disk has. */
   captureDiffers?: boolean;
+  /** False when the tab shows commits or a patch, which a save does not change. */
+  showsWorkingTree?: boolean;
 }
 
 async function errorOf(response: Response): Promise<Error> {
@@ -60,7 +63,7 @@ export async function readWorktreeFile(path: string, sessionQuery: string): Prom
 }
 
 export type WorktreeFileSaveResult =
-  | { saved: true; digest: string; recaptureSkipped?: true }
+  | { saved: true; digest: string; recaptureSkipped?: RecaptureSkipped }
   /** The file changed on disk since `baseDigest`; nothing was written. */
   | { saved: false; disk: { content: string; digest: string } };
 
@@ -82,7 +85,7 @@ export async function saveWorktreeFile(
   if (!response.ok) throw await errorOf(response);
   const { digest, recaptureSkipped } = (await response.json()) as {
     digest: string;
-    recaptureSkipped?: true;
+    recaptureSkipped?: RecaptureSkipped;
   };
   return recaptureSkipped ? { saved: true, digest, recaptureSkipped } : { saved: true, digest };
 }

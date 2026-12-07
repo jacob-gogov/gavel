@@ -100,8 +100,8 @@ when gavel listens on a host other than loopback.
 
 ### Edit files
 
-In a working-tree diff (`gavel .`, or a named review captured from the working
-tree), you can change a file in the browser:
+You can change a working-tree file in the browser from any diff of a
+repository:
 
 - Choose the pencil in a file's header to open the editor at the file's first
   changed line, or press `e` on a line.
@@ -117,8 +117,10 @@ A save writes the working-tree file. If the file changed on disk since you
 opened it, gavel writes nothing and shows the disk version against yours. Choose
 **Load disk version** or **Overwrite**. After a save, a named review takes the
 saved file's full changes, and the agent gets a `file.edited` event with your
-patch. Editing is off for commits, ranges, stdin diffs, imported patches, Git's
-ignored files, and when gavel listens on a host other than loopback.
+patch. A diff of commits or an imported patch does not change when you save: the
+agent gets your patch and puts it in the commit that owns it. Editing is off for
+stdin diffs, Git's ignored files, and when gavel listens on a host other than
+loopback.
 
 ### Open a diff yourself
 

@@ -183,6 +183,11 @@ Extend `CodeModal` from the language-server plan with an edit mode:
 - The server decides edit access per request from the tab's selection, the same
   query string the comment routes take, so the `PUT` body has no `review` field.
   `/api/diff` returns `editable`, and the client shows the edit actions from it.
+- Later the same day, the user chose to allow edits from every tab on a loopback
+  server, because stack-tickets reviews each stack layer as an imported patch. A
+  save from a tab of commits or a patch leaves the tab as it is and sends
+  `recaptureSkipped: not-working-tree`; the agent moves the change to the commit
+  that owns it.
 - A capture's `source` is required; the patch import sets `patch`.
   `NamedReviewMetadata` does not carry it.
 - The editor is its own component, `EditModal`, beside the read-only `CodeModal`.

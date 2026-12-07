@@ -1127,6 +1127,7 @@ describe('named review HTTP integration', () => {
       expect(opened).toEqual({
         content: 'captured first\n',
         digest: sha256('captured first\n'),
+        showsWorkingTree: true,
         captureDiffers: false,
       });
 
@@ -1165,13 +1166,45 @@ describe('named review HTTP integration', () => {
     it('leaves the capture alone when HEAD moved since it, and says so', async () => {
       git('commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'moved');
       const opened = await get<{ digest: string }>(`/api/worktree-file/first.txt${query}`);
-      const saved = await put<{ recaptureSkipped?: true }>(`/api/worktree-file/first.txt${query}`, {
-        content: 'edited first\n',
-        baseDigest: opened.digest,
-      });
-      expect(saved).toMatchObject({ recaptureSkipped: true });
+      const saved = await put<{ recaptureSkipped?: string }>(
+        `/api/worktree-file/first.txt${query}`,
+        { content: 'edited first\n', baseDigest: opened.digest },
+      );
+      expect(saved).toMatchObject({ recaptureSkipped: 'head-moved' });
       expect((await review()).version).toBe(1);
-      expect(fileEdits()).toEqual([expect.objectContaining({ recaptureSkipped: true })]);
+      expect(fileEdits()).toEqual([expect.objectContaining({ recaptureSkipped: 'head-moved' })]);
+    });
+
+    it('saves from a review of a patch without changing it, and tells the agent', async () => {
+      const layer = capturePatch(initialCapture.patch, {
+        source: 'patch',
+        repositoryRoot: initialCapture.repositoryRoot,
+        baseCommit: initialCapture.baseCommit,
+      });
+      await post('/api/reviews', { name: 'layer', capture: layer });
+      const layerQuery = '?review=layer';
+      expect((await get<DiffResponse>(`/api/diff${layerQuery}`)).editable).toBe(true);
+      type Opened = { digest: string; showsWorkingTree: boolean; captureDiffers: boolean };
+      expect(await get<Opened>(`/api/worktree-file/first.txt${layerQuery}`)).toMatchObject({
+        showsWorkingTree: false,
+        captureDiffers: false,
+      });
+      writeFileSync(join(root, 'first.txt'), 'later first\n');
+      const opened = await get<Opened>(`/api/worktree-file/first.txt${layerQuery}`);
+      expect(opened).toMatchObject({ showsWorkingTree: false, captureDiffers: true });
+
+      const saved = await put<Record<string, unknown>>(
+        `/api/worktree-file/first.txt${layerQuery}`,
+        { content: 'edited first\n', baseDigest: opened.digest },
+      );
+
+      expect(saved).toMatchObject({ recaptureSkipped: 'not-working-tree' });
+      expect(saved).not.toHaveProperty('capture');
+      expect(readFileSync(join(root, 'first.txt'), 'utf8')).toBe('edited first\n');
+      expect((await get<ReviewResponse>('/api/reviews/layer')).version).toBe(1);
+      expect(fileEdits()).toEqual([
+        expect.objectContaining({ file: 'first.txt', recaptureSkipped: 'not-working-tree' }),
+      ]);
     });
   });
 });

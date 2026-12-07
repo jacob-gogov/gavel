@@ -577,12 +577,12 @@ const definitions: Record<string, Schema> = {
         file: nonblank,
         patch: string,
         capture: ref('NamedReviewMetadata'),
-        recaptureSkipped: { const: true },
+        recaptureSkipped: enumeration('head-moved', 'not-working-tree'),
       },
       [...Object.keys(streamFields), 'type', 'file', 'patch'],
     ),
     description:
-      "The reviewer saved a working-tree file from the browser editor. patch is a unified diff of the change. capture is the named review after the server recaptured the file; recaptureSkipped means HEAD moved since the capture, so run gavel review update before you change the file. Keep the reviewer's change.",
+      "The reviewer saved a working-tree file from the browser editor. patch is a unified diff of the change. capture is the named review after the server recaptured the file. recaptureSkipped head-moved means HEAD moved since the capture, so run gavel review update before you change the file. recaptureSkipped not-working-tree means the review shows commits or a patch and did not change, so put the change in the commit or branch that owns the reviewed lines, then update the review. Keep the reviewer's change.",
   },
   ConversationEvent: {
     oneOf: [

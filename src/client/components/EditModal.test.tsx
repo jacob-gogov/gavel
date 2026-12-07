@@ -64,13 +64,13 @@ vi.mock('../utils/monaco', () => ({
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status });
 
 /** Opens `a.ts`, whose disk content is `disk` and whose old side is `old`. */
-async function open(responses: { put?: Response } = {}) {
+async function open(responses: { put?: Response; file?: object } = {}) {
   monaco.models = [];
   apiFetch.mockImplementation(async (url: string, init?: RequestInit) => {
     if (url.startsWith('/api/worktree-file/') && init?.method === 'PUT')
       return responses.put ?? json({ digest: 'saved-digest' });
     if (url.startsWith('/api/worktree-file/'))
-      return json({ content: 'disk', digest: 'disk-digest' });
+      return json({ content: 'disk', digest: 'disk-digest', ...responses.file });
     if (url.startsWith('/api/blob/')) return new Response('old');
     return json([]);
   });
@@ -120,6 +120,20 @@ describe('EditModal', () => {
         body: { content: 'edited', baseDigest: 'disk-digest' },
       },
     ]);
+  });
+
+  it('says that a save does not change a review of commits or a patch', async () => {
+    const { modified } = await open({
+      file: { showsWorkingTree: false, captureDiffers: true },
+      put: json({ digest: 'saved-digest', recaptureSkipped: 'not-working-tree' }),
+    });
+    expect(
+      await screen.findByText(/differs from this review's version.*a save does not change it/),
+    ).toBeTruthy();
+
+    modified.setValue('edited');
+    fireEvent.click(await screen.findByRole('button', { name: /Save/ }));
+    await screen.findByText('Saved to disk. The agent gets your change.');
   });
 
   it('shows the disk version when the file changed, and loads it on request', async () => {

@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useHotkeysContext } from 'react-hotkeys-hook';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
+import type { RecaptureSkipped } from '../../types/conversation';
 import type { LspDiagnostic, LspLocation } from '../../types/lsp';
 import { isLspPath } from '../../utils/lspPath';
 import { getResolvedTheme } from '../utils/appearanceTheme';
@@ -38,7 +39,7 @@ interface Editor {
 
 type Status =
   | { kind: 'saving' }
-  | { kind: 'saved'; recaptureSkipped: boolean }
+  | { kind: 'saved'; recaptureSkipped: RecaptureSkipped | undefined }
   | { kind: 'error'; message: string };
 
 function markerSeverity(api: MonacoApi, severity: number) {
@@ -68,6 +69,7 @@ export function EditModal({
   const [editor, setEditor] = useState<Editor>();
   const [loadError, setLoadError] = useState<string>();
   const [captureDiffers, setCaptureDiffers] = useState(false);
+  const [showsWorkingTree, setShowsWorkingTree] = useState(true);
   const [dirty, setDirty] = useState(false);
   const [sideBySide, setSideBySide] = useState(false);
   const [status, setStatus] = useState<Status>();
@@ -102,6 +104,7 @@ export function EditModal({
         if (closed || !container.current) return;
         disk.current = { content: file.content, digest: file.digest };
         setCaptureDiffers(file.captureDiffers === true);
+        setShowsWorkingTree(file.showsWorkingTree !== false);
         const diff = api.editor.createDiffEditor(container.current, {
           renderSideBySide: false,
           originalEditable: false,
@@ -214,7 +217,7 @@ export function EditModal({
       }
       disk.current = { content, digest: result.digest };
       setDirty(editor.modified.getValue() !== content);
-      setStatus({ kind: 'saved', recaptureSkipped: result.recaptureSkipped === true });
+      setStatus({ kind: 'saved', recaptureSkipped: result.recaptureSkipped });
       onSaved();
       return true;
     } catch (error) {
@@ -293,10 +296,21 @@ export function EditModal({
           </button>
         </div>
       </div>
-      {captureDiffers && (
+      {(captureDiffers || !showsWorkingTree) && (
         <div className="border-b border-github-border bg-github-warning/10 px-4 py-2 text-sm text-github-text-primary">
-          The file on disk differs from this review's capture. The editor shows the file on disk.
-          After you save, the review shows all of the file's changes.
+          {showsWorkingTree ? (
+            <>
+              The file on disk differs from this review's capture. The editor shows the file on
+              disk. After you save, the review shows all of the file's changes.
+            </>
+          ) : (
+            <>
+              {captureDiffers &&
+                "The file on disk differs from this review's version. The editor shows the file on disk. "}
+              This review does not show the working tree, so a save does not change it. The agent
+              gets your change.
+            </>
+          )}
         </div>
       )}
       {conflict && (
@@ -333,9 +347,11 @@ function StatusText({ status }: { status: Status | undefined }) {
   if (status.kind === 'error') return <span className="text-github-danger">{status.message}</span>;
   return (
     <span className="text-github-text-muted">
-      {status.recaptureSkipped
+      {status.recaptureSkipped === 'head-moved'
         ? 'Saved. HEAD moved since the capture, so the agent updates the review.'
-        : 'Saved'}
+        : status.recaptureSkipped === 'not-working-tree'
+          ? 'Saved to disk. The agent gets your change.'
+          : 'Saved'}
     </span>
   );
 }

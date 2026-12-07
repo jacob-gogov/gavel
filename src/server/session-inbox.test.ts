@@ -278,7 +278,8 @@ describe('SessionInbox', () => {
         timestamp: '2026-12-07T00:00:00.000Z',
       }) as const;
     inbox.handle(edit('first patch'));
-    inbox.handle({ ...edit('second patch'), recaptureSkipped: true });
+    inbox.handle({ ...edit('second patch'), recaptureSkipped: 'head-moved' });
+    inbox.handle({ ...edit('third patch'), recaptureSkipped: 'not-working-tree' });
     await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
     const content = send.mock.calls[0]![1];
     const events = JSON.parse(content.slice(content.lastIndexOf('\n') + 1)) as {
@@ -290,10 +291,12 @@ describe('SessionInbox', () => {
       'review.approval',
       'file.edited',
       'file.edited',
+      'file.edited',
     ]);
     expect(events[1]).toMatchObject({ patch: 'first patch', file: 'src/a.ts' });
     expect(events[1]!.instruction).toContain('do not revert it');
-    expect(events[2]!.instruction).toContain('gavel review update');
+    expect(events[2]!.instruction).toContain('HEAD moved');
+    expect(events[3]!.instruction).toContain('commit or branch that owns the reviewed lines');
   });
 
   it('sends each event with only the fields an agent acts on', async () => {

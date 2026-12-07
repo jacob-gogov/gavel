@@ -18,6 +18,7 @@ import type {
   ReviewSummary,
   ReviewVerdict,
   ConversationStreamEvent,
+  RecaptureSkipped,
 } from '../types/conversation.js';
 import type { ServerEvent, ServerShutdownEvent } from '../types/events.js';
 import { writeJsonl } from './event-output.js';
@@ -1478,12 +1479,32 @@ export async function startServer(options: ServerOptions): Promise<{
     },
   });
 
-  /** Whether the browser may edit the files of `selection`: a working-tree diff. */
+  /** Whether the browser may edit working-tree files from the tab of `selection`. */
   function isEditable(selection: DiffSelection): boolean {
     if (!repositoryTools) return false;
+    return (
+      selection.reviewName === undefined || namedReviews.get(selection.reviewName) !== undefined
+    );
+  }
+
+  /** Whether `selection` shows the working tree, so that a save changes what the tab shows. */
+  function showsWorkingTree(selection: DiffSelection): boolean {
     if (selection.reviewName !== undefined)
       return namedReviews.get(selection.reviewName)?.capture.source === 'worktree';
     return selection.targetCommitish === '.' || selection.targetCommitish === 'working';
+  }
+
+  /** The content of `path` that the tab of `selection` shows; undefined when it shows none. */
+  async function reviewedContent(selection: DiffSelection, path: string) {
+    try {
+      const content =
+        selection.reviewName !== undefined
+          ? await capturedFileContent(namedReviews.get(selection.reviewName)!.capture, path, 'new')
+          : await parser.getBlobContent(path, selection.targetCommitish);
+      return content.toString('utf8');
+    } catch {
+      return undefined;
+    }
   }
 
   /** A capture of `path` from HEAD to the working tree, untracked or not. */
@@ -1501,27 +1522,39 @@ export async function startServer(options: ServerOptions): Promise<{
     canEdit: (request) =>
       isEditable(getCommentSelectionFromQuery(request.query as Record<string, unknown>)),
     // A named review can hold some of a file's changes, or the file can have changed since its
-    // capture; a save then puts the file's full changes in the review.
-    async describe(path, request) {
+    // capture; a save then puts the file's full changes in the review. A tab of commits or a
+    // patch keeps its content, so it says only whether the disk holds other content.
+    async describe(path, content, request) {
       const selection = getCommentSelectionFromQuery(request.query as Record<string, unknown>);
-      if (selection.reviewName === undefined) return {};
+      if (!showsWorkingTree(selection)) {
+        const reviewed = await reviewedContent(selection, path);
+        return {
+          showsWorkingTree: false,
+          captureDiffers: reviewed !== undefined && reviewed !== content,
+        };
+      }
+      if (selection.reviewName === undefined) return { showsWorkingTree: true };
       const { capture } = namedReviews.get(selection.reviewName)!;
       return {
+        showsWorkingTree: true,
         captureDiffers:
           capturedFileSection(capture, path) !== capturedFileSection(await captureFile(path), path),
       };
     },
     // A named review takes the saved file's new changes in place of its old ones, unless HEAD
-    // moved since its capture: the agent then updates the review itself.
+    // moved since its capture or it does not show the working tree: the agent then moves the
+    // change or updates the review itself.
     async onSaved({ path, before, after, request }) {
       // The watcher drops cached diffs only after its delay; the editor reloads the diff at once.
       invalidateCache();
       const selection = getCommentSelectionFromQuery(request.query as Record<string, unknown>);
-      let recapture: { capture?: NamedReviewMetadata; recaptureSkipped?: true } = {};
-      if (selection.reviewName !== undefined) {
+      let recapture: { capture?: NamedReviewMetadata; recaptureSkipped?: RecaptureSkipped } = {};
+      if (!showsWorkingTree(selection)) recapture = { recaptureSkipped: 'not-working-tree' };
+      else if (selection.reviewName !== undefined) {
         const state = namedReviews.get(selection.reviewName)!;
         const fresh = await captureFile(path);
-        if (fresh.baseCommit !== state.capture.baseCommit) recapture = { recaptureSkipped: true };
+        if (fresh.baseCommit !== state.capture.baseCommit)
+          recapture = { recaptureSkipped: 'head-moved' };
         else {
           const { review } = updateNamedCapture(
             state.metadata.name,

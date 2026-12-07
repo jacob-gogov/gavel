@@ -3,7 +3,11 @@ import { createConnection } from 'node:net';
 import { tmpdir } from 'node:os';
 import { isAbsolute, join } from 'node:path';
 
-import type { ConversationSnapshot, ConversationStreamEvent } from '../types/conversation.js';
+import type {
+  ConversationSnapshot,
+  ConversationStreamEvent,
+  RecaptureSkipped,
+} from '../types/conversation.js';
 import type { InboxDelivery } from '../types/presence.js';
 import { reviewLabel } from '../utils/diffSelection.js';
 
@@ -179,12 +183,21 @@ function agentEvent(event: ConversationStreamEvent): Record<string, unknown> {
         ...review,
         file: event.file,
         patch: event.patch,
-        instruction: event.recaptureSkipped
-          ? `The reviewer edited ${event.file}. HEAD moved since the review's capture, so run gavel review update before you change this file. Keep the reviewer's change.`
-          : `The reviewer edited ${event.file} in the working tree. Read the patch and keep the reviewer's change; do not revert it.`,
+        instruction: fileEditInstruction(event.file, event.recaptureSkipped),
       };
     default:
       throw new Error(`gavel queued an event it does not send: ${event.type}`);
+  }
+}
+
+function fileEditInstruction(file: string, skipped: RecaptureSkipped | undefined): string {
+  switch (skipped) {
+    case 'head-moved':
+      return `The reviewer edited ${file}. HEAD moved since the review's capture, so run gavel review update before you change this file. Keep the reviewer's change.`;
+    case 'not-working-tree':
+      return `The reviewer edited ${file} in the working tree. This review shows commits or a patch, so it did not change. Keep the reviewer's change: put it in the commit or branch that owns the reviewed lines, then update the review.`;
+    default:
+      return `The reviewer edited ${file} in the working tree. Read the patch and keep the reviewer's change; do not revert it.`;
   }
 }
 

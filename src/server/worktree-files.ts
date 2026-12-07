@@ -60,8 +60,8 @@ export function registerWorktreeFileRoutes(
     /** Whether the review the request names allows edits. */
     canEdit: (request: Request) => boolean;
     parsePath: (path: unknown) => { ok: true; path: string } | { ok: false; error: string };
-    /** Fields the editor shows beside the content, for the review the request names. */
-    describe: (path: string, request: Request) => Promise<Record<string, unknown>>;
+    /** Fields the editor shows beside `content`, the disk content, for the review the request names. */
+    describe: (path: string, content: string, request: Request) => Promise<Record<string, unknown>>;
     /** Runs after a write; its result joins the response. */
     onSaved: (save: WorktreeFileSave) => Promise<Record<string, unknown>>;
   },
@@ -102,7 +102,8 @@ export function registerWorktreeFileRoutes(
     try {
       const { path, file } = await resolveFile(req);
       res.setHeader('Cache-Control', 'no-store');
-      res.json({ ...(await readText(file)), ...(await describe(path, req)) });
+      const text = await readText(file);
+      res.json({ ...text, ...(await describe(path, text.content, req)) });
     } catch (error) {
       fail(res, error);
     }
