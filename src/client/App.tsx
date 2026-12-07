@@ -1,4 +1,12 @@
-import { Info, GitBranch, MessageSquare, PanelLeftClose, PanelLeft, Settings } from 'lucide-react';
+import {
+  Ellipsis,
+  Info,
+  GitBranch,
+  MessageSquare,
+  PanelLeftClose,
+  PanelLeft,
+  Settings,
+} from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, useMemo, type SyntheticEvent } from 'react';
 
 import type {
@@ -35,7 +43,7 @@ import {
   formatReviewSelection,
   type RecentReview,
 } from './components/DiffQuickMenu';
-import { ReviewQueueBar, type ApprovalRequest } from './components/ReviewQueueBar';
+import { ReviewMenu, type ApprovalRequest } from './components/ReviewMenu';
 import { SESSION_CONVERSATION_ID, SessionConversation } from './components/SessionConversation';
 import { DiffViewer } from './components/DiffViewer';
 import { FileList } from './components/FileList';
@@ -2463,9 +2471,31 @@ function App() {
                 onReconnect={reconnectServer}
                 review={diffData.reviewContext}
               />
-              {/* While an agent asks for approval, the tabs are the way between reviews. Picking
-              another comparison would create a review the tabs can't place. */}
-              {revisionOptions && approvalRequests.length === 0 ? (
+              {/* While an agent asks for approval, this menu is the way between reviews. Picking
+                  another comparison would create a review it can't place. */}
+              {approvalRequests.length > 0 ? (
+                <ReviewMenu
+                  reviews={approvalRequests}
+                  current={resolvedSelection}
+                  fallbackName={diffData.capture?.name ?? diffData.commit}
+                  approvals={Boolean(diffData.shipIt)}
+                  pulse={verdictFollowUp.pulse}
+                  unreadReviews={unreadReviews}
+                  onSelect={openReviewFromTab}
+                  sessionThreadCount={sessionThreads.filter((thread) => !thread.deleted).length}
+                  onOpenSessionConversation={() => {
+                    setSessionActive(true);
+                    setIsCommentsListOpen(true);
+                    requestAnimationFrame(() =>
+                      document
+                        .getElementById(SESSION_CONVERSATION_ID)
+                        ?.scrollIntoView({ block: 'start' }),
+                    );
+                  }}
+                >
+                  {diffData.capture && <CaptureDetails capture={diffData.capture} />}
+                </ReviewMenu>
+              ) : revisionOptions ? (
                 <DiffQuickMenu
                   options={revisionOptions}
                   selection={selectedRevision}
@@ -2502,30 +2532,41 @@ function App() {
                   )}
                 </HeaderMenu>
               )}
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                aria-label="Settings"
-                title="Settings"
-                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-github-border px-3 py-1.5 font-medium hover:bg-github-bg-tertiary"
-                onClick={() => setIsSettingsOpen(true)}
+              <HeaderMenu
+                title="More"
+                panelWidth="w-44"
+                label={
+                  <>
+                    <Ellipsis size={14} aria-hidden="true" />
+                    <span className="sr-only">More</span>
+                  </>
+                }
               >
-                <Settings size={14} aria-hidden="true" />
-                <span className="group-data-hide-labels/header:sr-only">Settings</span>
-              </button>
-              <button
-                type="button"
-                aria-expanded={isAboutOpen}
-                aria-controls="about-panel"
-                aria-haspopup="dialog"
-                aria-label="About"
-                title="About"
-                className="inline-flex items-center justify-center gap-1.5 rounded-md border border-github-border px-3 py-1.5 font-medium hover:bg-github-bg-tertiary"
-                onClick={openAbout}
-              >
-                <Info size={14} aria-hidden="true" />
-                <span className="group-data-hide-labels/header:sr-only">About</span>
-              </button>
+                <div className="-m-3 py-1">
+                  <button
+                    type="button"
+                    data-close-menu
+                    aria-haspopup="dialog"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-github-bg-tertiary"
+                    onClick={() => setIsSettingsOpen(true)}
+                  >
+                    <Settings size={14} aria-hidden="true" />
+                    Settings
+                  </button>
+                  <button
+                    type="button"
+                    data-close-menu
+                    aria-expanded={isAboutOpen}
+                    aria-controls="about-panel"
+                    aria-haspopup="dialog"
+                    className="flex w-full items-center gap-2 px-3 py-1.5 text-left hover:bg-github-bg-tertiary"
+                    onClick={openAbout}
+                  >
+                    <Info size={14} aria-hidden="true" />
+                    About
+                  </button>
+                </div>
+              </HeaderMenu>
               <ReloadButton
                 shouldReload={shouldReload}
                 isReloading={watchState.isReloading}
@@ -2630,24 +2671,6 @@ function App() {
                 </span>
               )}
             </header>
-            <ReviewQueueBar
-              reviews={approvalRequests}
-              current={resolvedSelection}
-              approvals={Boolean(diffData.shipIt)}
-              pulse={verdictFollowUp.pulse}
-              unreadReviews={unreadReviews}
-              onSelect={openReviewFromTab}
-              sessionThreadCount={sessionThreads.filter((thread) => !thread.deleted).length}
-              onOpenSessionConversation={() => {
-                setSessionActive(true);
-                setIsCommentsListOpen(true);
-                requestAnimationFrame(() =>
-                  document
-                    .getElementById(SESSION_CONVERSATION_ID)
-                    ?.scrollIntoView({ block: 'start' }),
-                );
-              }}
-            />
           </div>
         </div>
         {revisionOptions && (
@@ -2872,28 +2895,34 @@ function App() {
                   );
                 })}
               </main>
-              <GuideDrawer
-                steps={guideSteps}
-                activeId={activeGuideStepId}
-                onSelect={selectGuideStep}
-                overview={
-                  <ReviewSummaryPanel
-                    summary={summary}
-                    committed={!diffData.capture && diffData.targetCommitMessage !== undefined}
-                    withdrawal={shownRequest?.withdrawal}
-                  />
-                }
-                cardProps={{
-                  onGeneratePrompt: handleGenerateThreadPrompt,
-                  onToggleThreadResolved: handleToggleThreadResolved,
-                  onRemoveThread: removeThread,
-                  onRestoreComment: restoreComment,
-                  onReplyToThread: handleReplyToThread,
-                  onRemoveMessage: removeMessage,
-                  onUpdateMessage: updateMessage,
-                  syntaxTheme: settings.syntaxTheme,
-                }}
-              />
+              {/* A review with nothing to read in the guide keeps the whole height for the diff. */}
+              {(guideSteps.length > 0 ||
+                summary.commitMessage.trim() ||
+                summary.rationale.trim() ||
+                shownRequest?.withdrawal) && (
+                <GuideDrawer
+                  steps={guideSteps}
+                  activeId={activeGuideStepId}
+                  onSelect={selectGuideStep}
+                  overview={
+                    <ReviewSummaryPanel
+                      summary={summary}
+                      committed={!diffData.capture && diffData.targetCommitMessage !== undefined}
+                      withdrawal={shownRequest?.withdrawal}
+                    />
+                  }
+                  cardProps={{
+                    onGeneratePrompt: handleGenerateThreadPrompt,
+                    onToggleThreadResolved: handleToggleThreadResolved,
+                    onRemoveThread: removeThread,
+                    onRestoreComment: restoreComment,
+                    onReplyToThread: handleReplyToThread,
+                    onRemoveMessage: removeMessage,
+                    onUpdateMessage: updateMessage,
+                    syntaxTheme: settings.syntaxTheme,
+                  }}
+                />
+              )}
             </div>
           </GuideStepsContext.Provider>
         </div>

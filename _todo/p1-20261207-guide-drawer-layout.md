@@ -25,6 +25,7 @@ layout replaces the old one: no setting keeps the inline guide cards.
   its step in place of revealing an inline card. A click on a step's gutter bar selects it without scrolling.
 - Shift+J goes to the previous step and Shift+L to the next (Jacob's "shift+j, shift+l", read
   as left and right; j, k, h, and l move the cursor).
+- A review with no guide steps, no summary, and no withdrawal shows no drawer.
 - The drawer's top edge resizes it; the height is saved in the client settings. A button
   closes it to its title bar.
 - The reviewer's own threads stay in the diff, collapsed to a one-line row that opens in place.
@@ -40,4 +41,4 @@ layout replaces the old one: no setting keeps the inline guide cards.
 
 - [x] Guide drawer, guide threads out of the diff, Overview, keys, links.
 - [x] Collapsed inline threads.
-- [ ] One-row header.
+- [x] One-row header.

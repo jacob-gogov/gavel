@@ -374,12 +374,15 @@ describe('navigating unseen agent replies', () => {
     await waitFor(() => expect(document.title).toBe('(3) Fixture review'));
     const conversation = screen.getByRole('button', { name: 'Conversation' });
     expect(conversation.querySelector('[class*="unread-pulse"]')).toBeNull();
+    // The closed review menu shows that another review has unread replies, and so does its item.
+    fireEvent.click(screen.getByRole('button', { name: /, unread replies$/, expanded: false }));
     expect(
       within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
         'button',
         { name: /other/ },
       ),
     ).toHaveTextContent('unread replies');
+    fireEvent.keyDown(document.activeElement!, { key: 'Escape' });
 
     otherThreads[0]!.messages.push({
       id: 'elsewhere-followup',
@@ -465,6 +468,7 @@ describe('navigating unseen agent replies', () => {
     fireEvent.click(
       within(screen.getByRole('main')).getByRole('button', { name: 'Expand thread' }),
     );
+    fireEvent.click(screen.getByRole('button', { name: 'More' }));
     fireEvent.click(screen.getByRole('button', { name: 'About' }));
     showInline();
     await expectUnread(3);

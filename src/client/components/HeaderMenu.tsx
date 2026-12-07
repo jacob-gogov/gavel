@@ -11,6 +11,7 @@ import {
   useFloating,
   useInteractions,
   useRole,
+  type OpenChangeReason,
 } from '@floating-ui/react';
 import { useState, type ReactNode } from 'react';
 
@@ -37,7 +38,18 @@ export function HeaderMenu({
 }) {
   const [localOpen, setLocalOpen] = useState(false);
   const open = controlledOpen ?? localOpen;
-  const setOpen = onOpenChange ?? setLocalOpen;
+  const setOpenState = onOpenChange ?? setLocalOpen;
+  // Focus goes back to the menu's button at once as the menu closes, not in Floating UI's later
+  // microtask, so a dialog an item opens can take focus and give it back to the button.
+  const setOpen = (next: boolean, _event?: Event, reason?: OpenChangeReason) => {
+    if (!next && reason !== 'outside-press') {
+      const active = document.activeElement;
+      if (!active || active === document.body || refs.floating.current?.contains(active)) {
+        (refs.domReference.current as HTMLElement | null)?.focus({ preventScroll: true });
+      }
+    }
+    setOpenState(next);
+  };
   const { refs, floatingStyles, context } = useFloating({
     open,
     onOpenChange: setOpen,
@@ -73,7 +85,7 @@ export function HeaderMenu({
       </button>
       {open && (
         <FloatingPortal>
-          <FloatingFocusManager context={context} modal={false}>
+          <FloatingFocusManager context={context} modal={false} returnFocus={false}>
             <div
               ref={refs.setFloating}
               style={floatingStyles}

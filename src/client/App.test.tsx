@@ -23,9 +23,15 @@ import {
   saveClientSettings,
 } from './services/userSettings';
 
+// Settings and About sit in the header's More menu.
+async function openFromMore(name: 'Settings' | 'About') {
+  fireEvent.click(await screen.findByRole('button', { name: 'More' }));
+  fireEvent.click(await screen.findByRole('button', { name }));
+}
+
 // The diff layout and whitespace options open first in Settings, at the top of Appearance.
 async function openDiffSettings() {
-  fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+  await openFromMore('Settings');
 }
 
 // Mock the useViewport hook
@@ -416,7 +422,7 @@ describe('App Component - Clear Comments Functionality', () => {
     });
     renderApp();
     expect(screen.queryByRole('region', { name: 'Review context' })).not.toBeInTheDocument();
-    fireEvent.click(await screen.findByRole('button', { name: 'About' }));
+    await openFromMore('About');
     expect(await screen.findByRole('region', { name: 'Review context' })).toBeVisible();
     expect(screen.getByText('example-project')).toBeVisible();
     expect(document.title).toBe(`example-project — gavel (${window.location.host})`);
@@ -445,7 +451,7 @@ describe('App Component - Clear Comments Functionality', () => {
     );
     try {
       renderApp();
-      const settings = await screen.findByRole('button', { name: 'Settings' });
+      const settings = await screen.findByRole('button', { name: 'More' });
       const chrome = screen.getByTestId('review-chrome');
       const diff = screen.getByRole('main');
       Object.defineProperty(diff, 'scrollHeight', { value: 5000 });
@@ -475,7 +481,7 @@ describe('App Component - Clear Comments Functionality', () => {
     );
     try {
       renderApp();
-      await screen.findByRole('button', { name: 'Settings' });
+      await screen.findByRole('button', { name: 'More' });
       const chrome = screen.getByTestId('review-chrome');
       const diff = screen.getByRole('main');
       Object.defineProperty(diff, 'scrollHeight', { value: 5000 });
@@ -1017,10 +1023,10 @@ describe('App Component - Header display controls', () => {
     renderApp();
     const header = await screen.findByTestId('compact-review-header');
     expect(header).toHaveClass('group/header');
-    for (const name of ['Settings', 'About', 'Conversation']) {
-      const button = within(header).getByRole('button', { name });
-      expect(within(button).getByText(name)).toHaveClass('group-data-hide-labels/header:sr-only');
-    }
+    const conversation = within(header).getByRole('button', { name: 'Conversation' });
+    expect(within(conversation).getByText('Conversation')).toHaveClass(
+      'group-data-hide-labels/header:sr-only',
+    );
     expect(within(header).getByRole('heading', { level: 1 })).toHaveClass(
       'group-data-hide-logo/header:sr-only',
     );
@@ -1033,7 +1039,7 @@ describe('App Component - Header display controls', () => {
     mockWatchState.shouldReload = true;
     renderApp();
     const header = await screen.findByTestId('compact-review-header');
-    for (const name of ['Toggle file tree panel', 'Settings', 'About', 'Conversation', 'Refresh']) {
+    for (const name of ['Toggle file tree panel', 'More', 'Conversation', 'Refresh']) {
       expect(within(header).getByRole('button', { name })).toHaveClass('justify-center');
     }
     mockWatchState.shouldReload = false;
@@ -1042,7 +1048,7 @@ describe('App Component - Header display controls', () => {
   it('switches between dark and light themes from the Settings button', async () => {
     renderApp();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await openFromMore('Settings');
     expect(screen.getByRole('heading', { name: 'Settings' })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Light' }));
@@ -1105,19 +1111,23 @@ describe('App Component - Settings the browser refuses to keep', () => {
   it('opens Settings as a dialog named Settings, with a named close button', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await openFromMore('Settings');
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close settings' }));
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
   });
 
-  // As About and Conversation do, so screen readers announce Settings when it opens.
-  it('moves focus into Settings when it opens and back to its button when it closes', async () => {
+  // As About and Conversation do, so screen readers announce Settings when it opens. Its menu
+  // item is gone by then, so focus goes back to the menu's button.
+  it('moves focus into Settings when it opens and back to the More button when it closes', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
-    const button = await screen.findByRole('button', { name: 'Settings' });
+    const button = await screen.findByRole('button', { name: 'More' });
     button.focus();
     fireEvent.click(button);
+    const item = screen.getByRole('button', { name: 'Settings' });
+    item.focus();
+    fireEvent.click(item);
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     expect(dialog).toHaveFocus();
     fireEvent.click(within(dialog).getByRole('button', { name: 'Close settings' }));
@@ -1128,7 +1138,7 @@ describe('App Component - Settings the browser refuses to keep', () => {
   it('dims the page behind Settings and closes it on a click outside', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await openFromMore('Settings');
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     expect(dialog).toHaveAttribute('aria-modal', 'true');
     const scrim = dialog.previousElementSibling;
@@ -1140,12 +1150,11 @@ describe('App Component - Settings the browser refuses to keep', () => {
   it('closes Settings on Escape, from the page or from its own fields', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
-    const button = await screen.findByRole('button', { name: 'Settings' });
-    fireEvent.click(button);
+    await openFromMore('Settings');
     fireEvent.keyDown(document.body, { key: 'Escape', code: 'Escape' });
     expect(screen.queryByRole('dialog', { name: 'Settings' })).toBeNull();
 
-    fireEvent.click(button);
+    await openFromMore('Settings');
     const slider = within(screen.getByRole('dialog', { name: 'Settings' })).getByRole('slider');
     slider.focus();
     fireEvent.keyDown(slider, { key: 'Escape', code: 'Escape' });
@@ -1156,7 +1165,7 @@ describe('App Component - Settings the browser refuses to keep', () => {
   it('keeps Tab inside Settings while it is open', async () => {
     mockFetch(mockDiffResponse);
     renderApp();
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await openFromMore('Settings');
     const dialog = screen.getByRole('dialog', { name: 'Settings' });
     const closeX = within(dialog).getByRole('button', { name: 'Close settings' });
     const closeFooter = within(dialog).getByRole('button', { name: 'Close' });
@@ -1203,7 +1212,7 @@ describe('App Component - Auto-viewed patterns', () => {
     mockFetch({ ...mockDiffResponse, autoViewedPatterns: ['*.snap'] });
     renderApp();
 
-    fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
+    await openFromMore('Settings');
     fireEvent.click(screen.getByRole('button', { name: /^System/ }));
     const textarea = screen.getByLabelText('Auto-Mark Viewed Patterns');
     expect(textarea).toHaveValue('*.snap');
@@ -2279,7 +2288,7 @@ describe('App Component - Merge-base selection', () => {
     renderApp();
 
     await waitFor(() => {
-      expect(screen.getByRole('button', { name: 'Settings' })).toBeInTheDocument();
+      expect(screen.getByRole('button', { name: 'More' })).toBeInTheDocument();
     });
 
     await act(async () => {
@@ -2446,7 +2455,7 @@ describe('App Component - Sidebar persistence', () => {
 
   it('toggles About with the a key, but not with Shift+A or Ctrl+A', async () => {
     renderApp();
-    await screen.findByRole('button', { name: 'About' });
+    await screen.findByRole('button', { name: 'More' });
 
     fireEvent.keyDown(document.body, { key: 'A', code: 'KeyA', shiftKey: true });
     expect(screen.queryByRole('dialog', { name: 'About' })).toBeNull();
@@ -3030,11 +3039,26 @@ describe('guide drawer', () => {
   it('shows the change summary as the guide’s overview, outside the diff', async () => {
     mockComments = [];
     mockFetch(mockDiffResponse);
+    const fallback = vi.mocked(global.fetch).getMockImplementation()!;
+    vi.mocked(global.fetch).mockImplementation((input, init) =>
+      String(input).startsWith('/api/review-summary')
+        ? Promise.resolve(Response.json({ commitMessage: '', rationale: 'Faster.', version: 1 }))
+        : fallback(input, init),
+    );
     renderApp();
     const why = await screen.findByRole('group', { name: 'Why this change' });
     expect(screen.getByRole('region', { name: 'Guide' })).toContainElement(why);
     expect(screen.getByRole('main')).not.toContainElement(why);
     expect(screen.queryByRole('button', { name: 'Change summary' })).toBeNull();
+  });
+
+  it('leaves the guide out of a review with no notes and no summary', async () => {
+    mockComments = [];
+    mockFetch(mockDiffResponse);
+    renderApp();
+    await screen.findByRole('main');
+    await act(() => new Promise<void>((resolve) => setTimeout(resolve, 20)));
+    expect(screen.queryByRole('region', { name: 'Guide' })).toBeNull();
   });
 
   it('lists the agent’s notes as steps, and keeps them out of the diff', async () => {

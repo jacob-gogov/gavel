@@ -60,11 +60,13 @@ and opens it in your browser:
    pick one, or press Shift+L and Shift+J, to read it beside its code. The notes stay
    out of the diff, so the code reads without breaks; a bar beside the line numbers
    marks each step's lines. Drag the guide's top edge to resize it.
-2. Ask questions or request changes beside the code. The comment button in a
-   file's header comments on the whole file. **Conversation** has a general comment
-   for the open tab, and **All tabs** in the tab bar comments on every tab at once.
-   The agent replies in the same threads. **Conversation** gathers discussions and
-   unread replies across reviews.
+2. Ask questions or request changes beside the code. Your comments show as one
+   line in the diff; click one to open its thread. The comment button in a file's
+   header comments on the whole file. **Conversation** has a general comment for the
+   open review. The review menu in the header names the open review, switches to the
+   others on the server, and holds **All tabs**, which comments on every review at
+   once. The agent replies in the same threads. **Conversation** gathers discussions
+   and unread replies across reviews.
 3. **Approve** permits a commit once your comments are addressed and required
    checks pass. **Reject** stops the agent so you can decide what to do next.
 4. When the agent updates the review after your comments, it opens on what changed
@@ -156,7 +158,7 @@ HTTPS to protect the token and review traffic. See [remote browser setup](docs/r
 
 ### Privacy
 
-Opening **About** checks npm for updates without sending review content. Set
+Opening **About**, in the header's **More** menu, checks npm for updates without sending review content. Set
 `NO_UPDATE_NOTIFIER=1` when starting gavel to disable the check. Browser Global
 Privacy Control and `DO_NOT_TRACK=1`, `DNT=1`, or `GPC=1` also disable it.
 

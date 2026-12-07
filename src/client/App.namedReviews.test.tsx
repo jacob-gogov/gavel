@@ -309,6 +309,22 @@ const opPosts = (reviewName: string) =>
     .mock.calls.filter(([url]) => String(url) === `/api/review-ops?review=${reviewName}`);
 const diffRequests = () =>
   vi.mocked(fetch).mock.calls.filter(([url]) => String(url).startsWith('/api/diff?'));
+const REVIEWS = { name: 'Reviews on this server' };
+// The header's closed review menu, named for the open review.
+const reviewMenu = (open = 'task-a') =>
+  screen.findByRole('button', { name: new RegExp(`^${open}`), expanded: false });
+// Opens the review menu, unless it is open, and returns its list of reviews.
+async function openReviews(open?: string) {
+  const reviews = screen.queryByRole('navigation', REVIEWS);
+  if (reviews) return reviews;
+  fireEvent.click(await reviewMenu(open));
+  return screen.findByRole('navigation', REVIEWS);
+}
+// The review names the menu lists, in order.
+const listedNames = (reviews: HTMLElement) =>
+  within(within(reviews).getByRole('list'))
+    .getAllByRole('button')
+    .map((item) => item.querySelector('.font-semibold')?.textContent);
 
 describe('named captures in the browser', () => {
   beforeEach(() => {
@@ -407,12 +423,7 @@ describe('named captures in the browser', () => {
         }
       }
       if (switchTask) {
-        fireEvent.click(
-          within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
-            'button',
-            { name: /^task-b,/ },
-          ),
-        );
+        fireEvent.click(within(await openReviews()).getByRole('button', { name: /^task-b,/ }));
         await waitFor(() =>
           expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
             'task-b',
@@ -505,11 +516,9 @@ describe('named captures in the browser', () => {
     try {
       await user.hover(viewed.closest('[data-file-path]')!);
       await user.keyboard('v');
+      await user.click(await reviewMenu());
       await user.click(
-        within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
-          'button',
-          { name: /^task-b,/ },
-        ),
+        within(screen.getByRole('navigation', REVIEWS)).getByRole('button', { name: /^task-b,/ }),
       );
       await waitFor(() =>
         expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
@@ -707,6 +716,7 @@ describe('named captures in the browser', () => {
     renderApp();
     const capture = await screen.findByRole('status', { name: 'Named review capture' });
     const identity = capture.textContent;
+    fireEvent.click(await screen.findByRole('button', { name: 'More' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Settings' }));
     const toggle = screen.getByRole('checkbox', { name: 'Ignore Whitespace' });
     expect(toggle).toBeChecked();
@@ -1335,7 +1345,7 @@ describe('named captures in the browser', () => {
   it('names the open review tab in Copy Prompt when the server has several reviews', async () => {
     fixture([originalThread]);
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     expect(await copyFromConversation()).toBe(
       '<review-thread tab="task-a" location="file.md:L2">\n<comment>\nOriginal capture discussion\n</comment>\n</review-thread>',
     );
@@ -1356,7 +1366,7 @@ describe('named captures in the browser', () => {
     const state = fixture([originalThread]);
     state.reviewContext = { ...context, hostname: 'host', agentSessionId: 'session-1' };
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     expect(await copyFromConversation()).toBe(
       `<review-thread tab="task-a" repo="${repo}" session="session-1" location="file.md:L2">\n<ask-if>Not your diff? Ask before continuing</ask-if>\n<comment>\nOriginal capture discussion\n</comment>\n</review-thread>`,
     );
@@ -1372,7 +1382,7 @@ describe('named captures in the browser', () => {
       agentSessionId: 'session-1',
     };
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     expect(await copyFromConversation(/Copy All Prompt/)).toMatch(
       /^<review-threads repo="\/src\/one" session="session-1"[^>]*>\n<ask-if>/,
     );
@@ -1381,32 +1391,31 @@ describe('named captures in the browser', () => {
   it('leaves the tab name out of Copy Prompt when the server has one review', async () => {
     const state = fixture([originalThread]);
     renderApp();
-    const tabs = { name: 'Reviews on this server' };
-    await screen.findByRole('navigation', tabs);
+    expect(await reviewMenu()).toHaveTextContent('1 of 2');
     state.showReviewB = false;
     await act(async () => watch.captureChanged?.('task-b'));
-    // The tab row disappears only once the review list holds this one review.
-    await waitFor(() => expect(screen.queryByRole('navigation', tabs)).not.toBeInTheDocument());
+    // The menu counts no place among the reviews once the review list holds this one review.
+    await waitFor(async () => expect(await reviewMenu()).not.toHaveTextContent('of 2'));
     expect(await copyFromConversation()).toBe(
       '<review-thread location="file.md:L2">\n<comment>\nOriginal capture discussion\n</comment>\n</review-thread>',
     );
   });
 
-  it('adds a tab when another named review is created', async () => {
+  it('adds a review to the menu when another named review is created', async () => {
     const state = fixture();
     state.showReviewB = false;
     renderApp();
     await waitFor(() =>
       expect(fetch).toHaveBeenCalledWith('/api/conversation/snapshot', undefined),
     );
-    expect(
-      screen.queryByRole('navigation', { name: 'Reviews on this server' }),
-    ).not.toBeInTheDocument();
+    expect(listedNames(await openReviews())).toEqual(['task-a']);
     const before = diffRequests().length;
     state.showReviewB = true;
     await act(async () => watch.captureChanged?.('task-b'));
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' })).toBeVisible();
+    const reviews = screen.getByRole('navigation', REVIEWS);
+    expect(
+      await within(reviews).findByRole('button', { name: 'task-b, Needs a verdict' }),
+    ).toBeVisible();
     expect(diffRequests()).toHaveLength(before);
     expect(window.location.search).toBe('?review=task-a');
   });
@@ -1420,7 +1429,7 @@ describe('named captures in the browser', () => {
     async (_, notify) => {
       const state = fixture();
       renderApp();
-      await screen.findByRole('navigation', { name: 'Reviews on this server' });
+      await reviewMenu();
       const entries = window.history.length;
       state.renamedA = 'task-renamed';
       await act(async () => notify());
@@ -1525,18 +1534,14 @@ describe('named captures in the browser', () => {
     it('moves them for a review renamed while the page shows another', async () => {
       const { state, control } = await rejectWhileOpsFail();
       control.opsDown = false;
-      const bar = screen.getByRole('navigation', { name: 'Reviews on this server' });
-      fireEvent.click(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' }));
+      fireEvent.click(
+        within(await openReviews()).getByRole('button', { name: 'task-b, Needs a verdict' }),
+      );
       await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
       state.renamedA = 'task-renamed';
       await act(async () => watch.reviewsChanged?.());
-      const renamedTab = await waitFor(() =>
-        within(screen.getByRole('navigation', { name: 'Reviews on this server' })).getByRole(
-          'button',
-          { name: /^task-renamed,/ },
-        ),
-      );
-      fireEvent.click(renamedTab);
+      const reviews = await openReviews('task-b');
+      fireEvent.click(await within(reviews).findByRole('button', { name: /^task-renamed,/ }));
       await waitFor(() => expect(window.location.search).toBe('?review=task-renamed'));
       await rejectReaches('task-renamed');
       expect(state.verdict).toBe('reject');
@@ -1546,7 +1551,7 @@ describe('named captures in the browser', () => {
   it('follows a second rename and then a delete of the review it already followed', async () => {
     const state = fixture();
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     state.renamedA = 'task-middle';
     await act(async () => watch.reviewsChanged?.());
     await waitFor(() => expect(window.location.search).toBe('?review=task-middle'));
@@ -1561,11 +1566,11 @@ describe('named captures in the browser', () => {
     expect(latest.searchParams.get('review')).toBeNull();
   });
 
-  it('follows a rename of a review opened from its tab', async () => {
+  it('follows a rename of a review opened from the menu', async () => {
     const state = fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    fireEvent.click(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' }));
+    const reviews = await openReviews();
+    fireEvent.click(within(reviews).getByRole('button', { name: 'task-b, Needs a verdict' }));
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
     state.renamedB = 'task-b-renamed';
     await act(async () => watch.reviewsChanged?.());
@@ -1575,7 +1580,7 @@ describe('named captures in the browser', () => {
   it('follows the open review by its ID when a new review reuses its name', async () => {
     const state = fixture();
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     state.renamedA = 'task-renamed';
     state.otherReviews = [
       {
@@ -1594,7 +1599,7 @@ describe('named captures in the browser', () => {
   it('leaves a deleted open review for the uncommitted changes, and ignores another review', async () => {
     const state = fixture();
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     const before = diffRequests().length;
     state.showReviewB = false;
     await act(async () => watch.reviewsChanged?.());
@@ -1635,8 +1640,8 @@ describe('named captures in the browser', () => {
       );
     });
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(within(bar).queryByRole('button', { name: /gone/ })).not.toBeInTheDocument();
+    const reviews = await openReviews();
+    expect(within(reviews).queryByRole('button', { name: /gone/ })).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: /Conversation/ }));
     fireEvent.click(await screen.findByRole('radio', { name: 'All reviews' }));
     expect(await screen.findByRole('heading', { name: 'gone (deleted)' })).toBeVisible();
@@ -1667,7 +1672,7 @@ describe('named captures in the browser', () => {
       );
     });
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     fireEvent.click(await screen.findByRole('button', { name: /Conversation/ }));
     fireEvent.click(await screen.findByRole('radio', { name: 'All reviews' }));
     expect(await screen.findByRole('heading', { name: 'task-a (deleted)' })).toBeVisible();
@@ -1676,12 +1681,11 @@ describe('named captures in the browser', () => {
   it('shows the other reviews on the server and navigates by their stable names', async () => {
     fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(within(bar).getByRole('button', { name: 'task-a, Needs a verdict' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    fireEvent.click(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' }));
+    const reviews = await openReviews();
+    expect(
+      within(reviews).getByRole('button', { name: 'task-a, Needs a verdict' }),
+    ).toHaveAttribute('aria-current', 'page');
+    fireEvent.click(within(reviews).getByRole('button', { name: 'task-b, Needs a verdict' }));
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
     const latest = diffRequests().at(-1);
     expect(new URL(String(latest?.[0]), window.location.origin).searchParams.get('review')).toBe(
@@ -1693,12 +1697,12 @@ describe('named captures in the browser', () => {
   });
 
   // A tab whose history holds one entry is one the verdict toast's Close page can close.
-  it('switches reviews from the tabs without adding a history entry', async () => {
+  it('switches reviews from the menu without adding a history entry', async () => {
     fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    const reviews = await openReviews();
     const entries = window.history.length;
-    fireEvent.click(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' }));
+    fireEvent.click(within(reviews).getByRole('button', { name: 'task-b, Needs a verdict' }));
     await waitFor(() =>
       expect(screen.getByRole('status', { name: 'Named review capture' })).toHaveTextContent(
         'task-b',
@@ -1711,12 +1715,11 @@ describe('named captures in the browser', () => {
   it('replaces the revision picker with the review name while a review asks for approval', async () => {
     fixture();
     renderApp();
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    expect(await reviewMenu()).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Revision menu:/ })).not.toBeInTheDocument();
-    expect(screen.getByTitle('task-a')).toBeVisible();
   });
 
-  it('offers a tab to the one review that asks for approval when another diff is open', async () => {
+  it('lists the one review that asks for approval when another diff is open', async () => {
     const state = fixture();
     state.showNamedReviews = false;
     state.otherReviews = [
@@ -1729,8 +1732,8 @@ describe('named captures in the browser', () => {
       },
     ];
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(within(bar).getByRole('button', { name: /^def456\^\.\.\.def456, / })).toBeVisible();
+    const reviews = await openReviews();
+    expect(within(reviews).getByRole('button', { name: /^def456\^\.\.\.def456, / })).toBeVisible();
     expect(screen.queryByRole('button', { name: /^Revision menu:/ })).not.toBeInTheDocument();
   });
 
@@ -1749,12 +1752,7 @@ describe('named captures in the browser', () => {
       working('after-commit', 'new-head', ''),
     ];
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(
-      within(within(bar).getByRole('list'))
-        .getAllByRole('button')
-        .map((tab) => tab.textContent),
-    ).toEqual(['task-a', 'task-b']);
+    expect(listedNames(await openReviews())).toEqual(['task-a', 'task-b']);
   });
 
   it('closes an open Detailed Diff dialog once a review asks for approval', async () => {
@@ -1767,7 +1765,7 @@ describe('named captures in the browser', () => {
 
     state.showNamedReviews = true;
     await act(async () => watch.approvalChanged?.());
-    await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    await reviewMenu();
     expect(screen.queryByText('Detailed Diff')).not.toBeInTheDocument();
   });
 
@@ -1790,7 +1788,7 @@ describe('named captures in the browser', () => {
     expect(await screen.findByRole('button', { name: /^Revision menu:/ })).toBeVisible();
   });
 
-  it('leaves browsed commits and working-tree reviews from before HEAD moved out of the tabs', async () => {
+  it('leaves browsed commits and working-tree reviews from before HEAD moved out of the menu', async () => {
     const state = fixture();
     const review = (id: string, base: string, target: string, fromCommit?: true) => ({
       id,
@@ -1813,19 +1811,19 @@ describe('named captures in the browser', () => {
       review('after-commit', 'new-head', '.'),
     ];
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(
-      within(within(bar).getByRole('list'))
-        .getAllByRole('button')
-        .map((tab) => tab.textContent),
-    ).toEqual(['task-a', 'task-b', 'def456^...def456', 'new-head...Uncommitted Changes']);
+    expect(listedNames(await openReviews())).toEqual([
+      'task-a',
+      'task-b',
+      'def456^...def456',
+      'new-head...Uncommitted Changes',
+    ]);
   });
 
-  it('updates the tabs when a reload follows a commit that moved HEAD', async () => {
+  it('updates the menu when a reload follows a commit that moved HEAD', async () => {
     const state = fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    const tabs = () => within(within(bar).getByRole('list')).getAllByRole('button');
+    await openReviews();
+    const tabs = () => listedNames(screen.getByRole('navigation', REVIEWS));
     expect(tabs()).toHaveLength(2);
 
     // A commit creates a review on the server without any approval, summary, or capture event.
@@ -1842,27 +1840,29 @@ describe('named captures in the browser', () => {
     await waitFor(() => expect(tabs()).toHaveLength(3));
   });
 
-  it('marks a review approved in the bar once its approval arrives', async () => {
+  it('marks a review approved in the menu once its approval arrives', async () => {
     const state = fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    expect(bar).toHaveTextContent('2 need a verdict');
+    const menu = await reviewMenu();
+    expect(menu).toHaveTextContent('2 need a verdict');
     state.verdict = 'approve';
     await act(async () => watch.approvalChanged?.());
-    expect(await within(bar).findByRole('button', { name: 'task-a, Approved' })).toBeVisible();
-    expect(bar).toHaveTextContent('1 needs a verdict');
+    const reviews = await openReviews();
+    expect(await within(reviews).findByRole('button', { name: 'task-a, Approved' })).toBeVisible();
+    expect(menu).toHaveTextContent('1 needs a verdict');
   });
 
   it('shows a review the agent withdraws struck through, with its reason, and takes no verdict', async () => {
     const state = fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
+    const menu = await reviewMenu();
     const approve = screen.getByRole('button', { name: /^(Approve|Approved)$/ });
     await waitFor(() => expect(approve).toBeEnabled());
     state.withdrawnA = 'Superseded by task-b.';
     await act(async () => watch.approvalChanged?.());
-    expect(await within(bar).findByRole('button', { name: 'task-a, Withdrawn' })).toBeVisible();
-    expect(bar).toHaveTextContent('1 needs a verdict, 1 withdrawn');
+    const reviews = await openReviews();
+    expect(await within(reviews).findByRole('button', { name: 'task-a, Withdrawn' })).toBeVisible();
+    expect(menu).toHaveTextContent('1 needs a verdict, 1 withdrawn');
     expect(screen.getByRole('note', { name: 'Withdrawn' })).toHaveTextContent(
       'Superseded by task-b.',
     );
@@ -1892,54 +1892,59 @@ describe('after a verdict', () => {
     vi.restoreAllMocks();
   });
 
-  describe('the open review in the tab bar', () => {
-    const openTabMark = () =>
-      within(screen.getByRole('navigation', { name: 'Reviews on this server' }))
+  describe('the open review in the review menu', () => {
+    const openItemMark = async () =>
+      within(await openReviews())
         .getByRole('button', { current: 'page' })
         .querySelector('.verdict-mark');
 
     async function approveOpenReview() {
       const state = fixture();
       renderApp();
-      const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
+      const menu = await reviewMenu();
       await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
-      expect(bar).toHaveTextContent('2 need a verdict');
-      expect(openTabMark()).toHaveClass('lucide-circle');
+      expect(menu).toHaveTextContent('2 need a verdict');
+      expect(await openItemMark()).toHaveClass('lucide-circle');
       fireEvent.click(verdictButton('Approve'));
       await waitFor(() => expect(nextStep()).toHaveTextContent('Switch to task-b'));
-      return { bar, state };
+      return { menu, state };
     }
 
     it('shows its own verdict', async () => {
-      const { bar } = await approveOpenReview();
-      expect(within(bar).getByRole('button', { name: 'task-a, Approved' })).toBeVisible();
-      expect(openTabMark()).toHaveClass('lucide-check');
-      expect(bar).toHaveTextContent('1 needs a verdict');
+      const { menu } = await approveOpenReview();
+      const reviews = await openReviews();
+      expect(within(reviews).getByRole('button', { name: 'task-a, Approved' })).toBeVisible();
+      expect(await openItemMark()).toHaveClass('lucide-check');
+      expect(menu).toHaveTextContent('1 needs a verdict');
     });
 
     it('needs a verdict again once the reviewer clears it', async () => {
-      const { bar } = await approveOpenReview();
+      const { menu } = await approveOpenReview();
       await waitFor(() => expect(verdictButton('Approved')).toBeEnabled());
       fireEvent.click(verdictButton('Approved'));
       await waitFor(() => expect(verdictButton('Approve')).toBeVisible());
       // The server broadcasts this when the approval changes.
       await act(async () => watch.approvalChanged?.());
+      const reviews = await openReviews();
       expect(
-        await within(bar).findByRole('button', { name: 'task-a, Needs a verdict' }),
+        await within(reviews).findByRole('button', { name: 'task-a, Needs a verdict' }),
       ).toBeVisible();
-      expect(openTabMark()).toHaveClass('lucide-circle');
-      expect(bar).toHaveTextContent('2 need a verdict');
+      expect(await openItemMark()).toHaveClass('lucide-circle');
+      expect(menu).toHaveTextContent('2 need a verdict');
     });
 
     // The agent recaptures to address the comments, so the next step must outlive it.
     it('keeps its verdict and its next step through a recapture, which the approval follows', async () => {
-      const { bar, state } = await approveOpenReview();
+      const { menu, state } = await approveOpenReview();
       state.capture = { ...state.capture, version: 2, patchDigest: 'b'.repeat(64) };
       // Resolves once the page has read the new capture.
       await act(async () => watch.captureChanged?.('task-a'));
-      expect(await within(bar).findByRole('button', { name: 'task-a, Approved' })).toBeVisible();
-      expect(openTabMark()).toHaveClass('lucide-check');
-      expect(bar).toHaveTextContent('1 needs a verdict');
+      const reviews = await openReviews();
+      expect(
+        await within(reviews).findByRole('button', { name: 'task-a, Approved' }),
+      ).toBeVisible();
+      expect(await openItemMark()).toHaveClass('lucide-check');
+      expect(menu).toHaveTextContent('1 needs a verdict');
       expect(nextStep()).toHaveTextContent('Switch to task-b');
     });
   });
@@ -1951,10 +1956,10 @@ describe('after a verdict', () => {
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     fireEvent.click(verdictButton('Approve'));
     await waitFor(() => expect(nextStep()).toHaveTextContent('Approved'));
-    const bar = screen.getByRole('navigation', { name: 'Reviews on this server' });
-    expect(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' })).toHaveClass(
-      /verdict-pulse-/,
-    );
+    expect(await reviewMenu()).toHaveClass(/verdict-pulse-/);
+    expect(
+      within(await openReviews()).getByRole('button', { name: 'task-b, Needs a verdict' }),
+    ).toHaveClass(/verdict-pulse-/);
     await act(async () => void (await vi.advanceTimersByTimeAsync(20_000)));
     expect(window.location.search).toBe('?review=task-a');
     const entries = window.history.length;
@@ -2062,19 +2067,21 @@ describe('after a verdict', () => {
     expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument();
   });
 
-  it('ends the next step when the reviewer opens the next review from its tab', async () => {
+  it('ends the next step when the reviewer opens the next review from the menu', async () => {
     fixture();
     const close = vi.spyOn(window, 'close').mockImplementation(() => {});
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    fireEvent.click(await within(bar).findByRole('button', { name: 'task-b, Needs a verdict' }));
+    const reviews = await openReviews();
+    fireEvent.click(
+      await within(reviews).findByRole('button', { name: 'task-b, Needs a verdict' }),
+    );
     await waitFor(() => expect(window.location.search).toBe('?review=task-b'));
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     fireEvent.click(verdictButton('Approve'));
     await waitFor(() => expect(nextStep()).toHaveTextContent('Switch to task-a'));
-    // The bar remounts on every review switch.
-    const barNow = screen.getByRole('navigation', { name: 'Reviews on this server' });
-    fireEvent.click(within(barNow).getByRole('button', { name: 'task-a, Needs a verdict' }));
+    fireEvent.click(
+      within(await openReviews('task-b')).getByRole('button', { name: 'task-a, Needs a verdict' }),
+    );
     await waitFor(() => expect(window.location.search).toBe('?review=task-a'));
     await waitFor(() => expect(verdictButton('Approve')).toBeEnabled());
     expect(screen.queryByRole('dialog', { name: 'Next step' })).not.toBeInTheDocument();
@@ -2432,24 +2439,23 @@ describe('after a verdict', () => {
     expect(close).not.toHaveBeenCalled();
   });
 
-  it('asks before leaving while a review has no verdict, and pulses its tab', async () => {
+  it('asks before leaving while a review has no verdict, and pulses its menu item', async () => {
     const state = fixture();
     renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    await waitFor(() => expect(bar).toHaveTextContent('2 need a verdict'));
+    const menu = await reviewMenu();
+    await waitFor(() => expect(menu).toHaveTextContent('2 need a verdict'));
     const leave = new Event('beforeunload', { cancelable: true });
     act(() => void window.dispatchEvent(leave));
     expect(leave.defaultPrevented).toBe(true);
-    expect(within(bar).getByRole('button', { name: 'task-b, Needs a verdict' })).toHaveClass(
-      /verdict-pulse-/,
-    );
+    expect(menu).toHaveClass(/verdict-pulse-/);
+    expect(
+      within(await openReviews()).getByRole('button', { name: 'task-b, Needs a verdict' }),
+    ).toHaveClass(/verdict-pulse-/);
 
     state.showReviewB = false;
     state.verdict = 'approve';
     await act(async () => watch.approvalChanged?.());
-    await waitFor(() =>
-      expect(screen.queryByRole('navigation', { name: 'Reviews on this server' })).toBeNull(),
-    );
+    await waitFor(() => expect(menu).toHaveTextContent('1 approved'));
     const leaveAgain = new Event('beforeunload', { cancelable: true });
     window.dispatchEvent(leaveAgain);
     expect(leaveAgain.defaultPrevented).toBe(false);
@@ -2459,8 +2465,8 @@ describe('after a verdict', () => {
   it('does not ask before leaving once the page has lost its server', async () => {
     fixture();
     const { rerender } = renderApp();
-    const bar = await screen.findByRole('navigation', { name: 'Reviews on this server' });
-    await waitFor(() => expect(bar).toHaveTextContent('2 need a verdict'));
+    const menu = await reviewMenu();
+    await waitFor(() => expect(menu).toHaveTextContent('2 need a verdict'));
     watch.connected = false;
     rerender(
       <HotkeysProvider initiallyActiveScopes={['navigation']}>
