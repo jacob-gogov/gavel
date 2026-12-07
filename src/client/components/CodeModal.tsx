@@ -4,8 +4,14 @@ import { useHotkeysContext } from 'react-hotkeys-hook';
 import type * as Monaco from 'monaco-editor/editor/editor.api';
 
 import type { LspLocation } from '../../types/lsp';
-import { getResolvedTheme } from '../utils/appearanceTheme';
-import { fileModel, loadMonaco, setMonacoLocationOpener, type MonacoApi } from '../utils/monaco';
+import {
+  editorAppearance,
+  fileModel,
+  loadMonaco,
+  setMonacoLocationOpener,
+  type EditorAppearance,
+  type MonacoApi,
+} from '../utils/monaco';
 
 interface CodeModalProps {
   location: LspLocation;
@@ -13,6 +19,7 @@ interface CodeModalProps {
   note?: string | undefined;
   /** Opens the shown file in the editor; absent when the tab's files cannot be edited. */
   onEdit?: ((location: LspLocation) => void) | undefined;
+  appearance: EditorAppearance;
   onClose: () => void;
 }
 
@@ -20,7 +27,7 @@ interface CodeModalProps {
  * A repository file in a read-only Monaco editor, full screen. Hover, Cmd+click, and Shift+F12
  * work as in the diff; Back and Forward walk the locations opened here.
  */
-export function CodeModal({ location, note, onEdit, onClose }: CodeModalProps) {
+export function CodeModal({ location, note, onEdit, appearance, onClose }: CodeModalProps) {
   const { enableScope, disableScope } = useHotkeysContext();
   const container = useRef<HTMLDivElement>(null);
   const [monaco, setMonaco] = useState<{
@@ -54,8 +61,7 @@ export function CodeModal({ location, note, onEdit, onClose }: CodeModalProps) {
         readOnly: true,
         automaticLayout: true,
         minimap: { enabled: false },
-        fontSize: 13,
-        theme: getResolvedTheme() === 'dark' ? 'vs-dark' : 'vs',
+        ...editorAppearance(api, appearance),
       });
       created = { api, editor };
       setMonaco(created);
@@ -68,7 +74,7 @@ export function CodeModal({ location, note, onEdit, onClose }: CodeModalProps) {
       // The next modal reads the files again, so it shows their content as it is then.
       for (const model of created?.api.editor.getModels() ?? []) model.dispose();
     };
-  }, [open]);
+  }, [open, appearance]);
 
   useEffect(() => {
     if (!monaco) return;

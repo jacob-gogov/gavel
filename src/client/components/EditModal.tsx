@@ -6,9 +6,14 @@ import type * as Monaco from 'monaco-editor/editor/editor.api';
 import type { RecaptureSkipped } from '../../types/conversation';
 import type { LspDiagnostic, LspLocation } from '../../types/lsp';
 import { isLspPath } from '../../utils/lspPath';
-import { getResolvedTheme } from '../utils/appearanceTheme';
 import { fetchBlob, lspRequest, readWorktreeFile, saveWorktreeFile } from '../utils/lsp';
-import { loadMonaco, setMonacoLocationOpener, type MonacoApi } from '../utils/monaco';
+import {
+  editorAppearance,
+  loadMonaco,
+  setMonacoLocationOpener,
+  type EditorAppearance,
+  type MonacoApi,
+} from '../utils/monaco';
 
 const DIAGNOSTICS_DELAY_MS = 500;
 
@@ -25,6 +30,7 @@ interface EditModalProps {
   onOpen: (location: LspLocation) => void;
   /** Runs after each save, so the diff behind the modal shows the saved file. */
   onSaved: () => void;
+  appearance: EditorAppearance;
   onClose: () => void;
 }
 
@@ -61,6 +67,7 @@ export function EditModal({
   sessionQuery,
   onOpen,
   onSaved,
+  appearance,
   onClose,
 }: EditModalProps) {
   const { path } = location;
@@ -110,8 +117,7 @@ export function EditModal({
           originalEditable: false,
           automaticLayout: true,
           minimap: { enabled: false },
-          fontSize: 13,
-          theme: getResolvedTheme() === 'dark' ? 'vs-dark' : 'vs',
+          ...editorAppearance(api, appearance),
         });
         const uri = api.Uri.from({ scheme: 'file', path: `/${path}` });
         const modified =

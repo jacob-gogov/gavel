@@ -108,6 +108,7 @@ repository:
 - In the read-only editor, choose **Edit** to edit the shown file.
 
 The editor is a full-screen diff: the diff's old side against the file on disk.
+It uses the syntax theme, code font, and font size from Settings.
 Choose **Side by side** to see the two sides apart. Hover, completion, signature
 help, go to definition, and type errors come from the language server. Cmd+S
 saves, and Cmd+Enter saves and closes. Escape closes, and asks first when you

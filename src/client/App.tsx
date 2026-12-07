@@ -307,6 +307,11 @@ function App() {
     : diffData?.commit;
 
   const { settings, updateSettings } = useAppearanceSettings();
+  const { syntaxTheme, fontFamily, fontSize } = settings;
+  const editorAppearance = useMemo(
+    () => ({ syntaxTheme, fontFamily, fontSize }),
+    [syntaxTheme, fontFamily, fontSize],
+  );
   const reviewChrome = useHideHeaderOnScroll();
   const headerFitRef = useHeaderFit();
   // The header, as state, so the toast stack can anchor to it on pages without verdict buttons.
@@ -2836,6 +2841,7 @@ function App() {
                 : 'From the working tree, which can differ from the diff'
             }
             onEdit={editable ? (location) => setCodeView({ location, edit: true }) : undefined}
+            appearance={editorAppearance}
             onClose={closeCode}
           />
         )}
@@ -2846,6 +2852,7 @@ function App() {
             sessionQuery={commentSessionQueryString}
             onOpen={openCode}
             onSaved={reload}
+            appearance={editorAppearance}
             onClose={closeCode}
           />
         )}

@@ -29,6 +29,7 @@ type StubModel = ReturnType<typeof stubModel>;
 const monaco = vi.hoisted(() => ({ models: [] as StubModel[] }));
 vi.mock('../utils/monaco', () => ({
   setMonacoLocationOpener: () => {},
+  editorAppearance: () => ({}),
   loadMonaco: async () => ({
     KeyMod: { CtrlCmd: 0 },
     KeyCode: { KeyS: 1, Enter: 2 },
@@ -84,6 +85,7 @@ async function open(responses: { put?: Response; file?: object } = {}) {
         sessionQuery="base=HEAD&target=."
         onOpen={() => {}}
         onSaved={onSaved}
+        appearance={{ syntaxTheme: 'vsDark', fontFamily: 'monospace', fontSize: 14 }}
         onClose={onClose}
       />
     </HotkeysProvider>,
