@@ -188,6 +188,10 @@ Extend `CodeModal` from the language-server plan with an edit mode:
   save from a tab of commits or a patch leaves the tab as it is and sends
   `recaptureSkipped: not-working-tree`; the agent moves the change to the commit
   that owns it.
+- Later the same day, the user chose a plain editor in place of the diff editor:
+  the full file, with gutter marks of the lines that differ from the diff's old
+  side. Only a save conflict opens a diff, of the disk version against the
+  reviewer's. The Side by side button is gone.
 - A capture's `source` is required; the patch import sets `patch`.
   `NamedReviewMetadata` does not carry it.
 - The editor is its own component, `EditModal`, beside the read-only `CodeModal`.
