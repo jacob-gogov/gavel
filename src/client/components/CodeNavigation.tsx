@@ -152,10 +152,11 @@ export function CodeNavigation({ source, onOpen, paused }: CodeNavigationProps) 
 
   return (
     <>
-      {hover && (
+      {/* A hover opens once its text arrives. Only the language server's start, which takes
+          seconds, shows a card while it loads. */}
+      {hover && (hover.markdown !== undefined || status !== 'ready') && (
         <HoverCard
           hover={hover}
-          loadingLabel={status === 'ready' ? 'Loading…' : 'Loading TypeScript…'}
           onDefinition={() => goToDefinition(hover.target)}
           onReferences={() => findReferences(hover.target)}
         />
@@ -173,12 +174,10 @@ export function CodeNavigation({ source, onOpen, paused }: CodeNavigationProps) 
 
 function HoverCard({
   hover,
-  loadingLabel,
   onDefinition,
   onReferences,
 }: {
   hover: HoverState;
-  loadingLabel: string;
   onDefinition: () => void;
   onReferences: () => void;
 }) {
@@ -207,7 +206,7 @@ function HoverCard({
       >
         <div className="max-h-72 overflow-auto px-3 py-2">
           {hover.markdown === undefined ? (
-            <span className="text-github-text-muted">{loadingLabel}</span>
+            <span className="text-github-text-muted">Loading TypeScript…</span>
           ) : (
             <CommentBodyRenderer body={hover.markdown} textSizeClass="text-xs" />
           )}

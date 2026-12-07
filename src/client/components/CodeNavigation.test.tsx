@@ -134,6 +134,36 @@ describe('CodeNavigation', () => {
       expect(screen.queryByRole('tooltip')).toBeNull();
     });
 
+    it('shows no card while a hover loads once the language server is ready', async () => {
+      const { call } = await mount(DEFINITION);
+      let answer: (response: Response) => void = () => {};
+      apiFetch.mockImplementation(async (url: string) =>
+        url === '/api/lsp/hover'
+          ? new Promise<Response>((resolve) => (answer = resolve))
+          : json({ status: 'ready' }),
+      );
+      vi.useFakeTimers();
+      document.caretPositionFromPoint = () =>
+        ({ offsetNode: call, offset: 2 }) as unknown as CaretPosition;
+      pointAt(call.parentElement!);
+      await wait(HOVER_DELAY_MS);
+      // Before the server answered once, the card says it is starting.
+      expect(screen.getByRole('tooltip')).toHaveTextContent('Loading TypeScript…');
+      answer(json({ markdown: 'function greet(): void' }));
+      await wait(0);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('function greet(): void');
+
+      // Now ready: the next hover shows nothing until its text arrives.
+      pointAt(document.body);
+      await wait(1000);
+      pointAt(call.parentElement!);
+      await wait(HOVER_DELAY_MS);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      answer(json({ markdown: 'function greet(): void' }));
+      await wait(0);
+      expect(screen.getByRole('tooltip')).toHaveTextContent('function greet(): void');
+    });
+
     it('closes at once on a scroll of the page, but not on a scroll inside it', async () => {
       const card = await showCard();
       act(() => void card.dispatchEvent(new Event('scroll')));
