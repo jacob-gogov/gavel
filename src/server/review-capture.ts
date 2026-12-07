@@ -465,6 +465,27 @@ export function capturePatch(
   };
 }
 
+/** The patch section of `path` in `capture`, or undefined when the capture does not change it. */
+export function capturedFileSection(capture: ReviewCapture, path: string): string | undefined {
+  return parsePatch(capture.patch).find((file) => file.path === path)?.raw;
+}
+
+/**
+ * `capture` with the section of `path` replaced by its section in `fresh`, a capture of that one
+ * file from the same base. A file `fresh` no longer changes drops out of the capture.
+ */
+export function replaceCapturedFile(
+  capture: ReviewCapture,
+  path: string,
+  fresh: ReviewCapture,
+): ReviewCapture {
+  const replacement = capturedFileSection(fresh, path);
+  const sections = parsePatch(capture.patch).flatMap((file) =>
+    file.path !== path ? [file.raw] : replacement === undefined ? [] : [replacement],
+  );
+  return capturePatch(sections.join(''), capture);
+}
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null;
 }

@@ -1,4 +1,5 @@
 import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
 import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -1104,5 +1105,73 @@ describe('named review HTTP integration', () => {
       const unexpected = await disabled.catch(() => undefined);
       await unexpected?.shutdown('closed');
     }
+  });
+
+  describe('edits saved from the browser', () => {
+    const sha256 = (content: string) => createHash('sha256').update(content).digest('hex');
+    const fileEdits = () =>
+      events.filter(
+        (event): event is Extract<ServerEvent, { type: 'file.edited' }> =>
+          event.type === 'file.edited',
+      );
+    const section = (capture: ReviewCapture, path: string) =>
+      capture.patch.split(/(?=^diff --git )/m).find((part) => part.includes(` b/${path}\n`));
+
+    it('recaptures only the saved file and tells the agent what the reviewer changed', async () => {
+      const both = await captureWorkingTree({ cwd: root, pathspecs: ['first.txt', 'second.txt'] });
+      await post(`/api/reviews/${name}/capture`, { expectedVersion: 1, capture: both });
+      expect((await get<DiffResponse>(`/api/diff${query}`)).editable).toBe(true);
+      const opened = await get<{ content: string; digest: string; captureDiffers: boolean }>(
+        `/api/worktree-file/first.txt${query}`,
+      );
+      expect(opened).toEqual({
+        content: 'captured first\n',
+        digest: sha256('captured first\n'),
+        captureDiffers: false,
+      });
+
+      const saved = await put<{ capture: NamedReviewMetadata }>(
+        `/api/worktree-file/first.txt${query}`,
+        { content: 'edited first\n', baseDigest: opened.digest },
+      );
+
+      expect(saved.capture.version).toBe(3);
+      const current = await get<ReviewResponse & { capture?: ReviewCapture }>(
+        `/api/reviews/${name}`,
+      );
+      expect(current.version).toBe(3);
+      const diff = await get<DiffResponse>(`/api/diff${query}`);
+      expect(
+        diff.files
+          .find((file) => file.path === 'first.txt')
+          ?.chunks.flatMap((chunk) => chunk.lines)
+          .some((line) => line.content === 'edited first'),
+      ).toBe(true);
+      const recaptured = await captureWorkingTree({
+        cwd: root,
+        pathspecs: ['first.txt', 'second.txt'],
+      });
+      expect(section(recaptured, 'second.txt')).toBe(section(both, 'second.txt'));
+      expect(fileEdits()).toEqual([
+        expect.objectContaining({
+          origin: 'user',
+          file: 'first.txt',
+          capture: expect.objectContaining({ version: 3 }),
+          patch: expect.stringMatching(/-captured first\n\+edited first/),
+        }),
+      ]);
+    });
+
+    it('leaves the capture alone when HEAD moved since it, and says so', async () => {
+      git('commit', '--quiet', '--no-verify', '--allow-empty', '-m', 'moved');
+      const opened = await get<{ digest: string }>(`/api/worktree-file/first.txt${query}`);
+      const saved = await put<{ recaptureSkipped?: true }>(`/api/worktree-file/first.txt${query}`, {
+        content: 'edited first\n',
+        baseDigest: opened.digest,
+      });
+      expect(saved).toMatchObject({ recaptureSkipped: true });
+      expect((await review()).version).toBe(1);
+      expect(fileEdits()).toEqual([expect.objectContaining({ recaptureSkipped: true })]);
+    });
   });
 });

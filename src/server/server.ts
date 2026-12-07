@@ -21,11 +21,15 @@ import type {
 } from '../types/conversation.js';
 import type { ServerEvent, ServerShutdownEvent } from '../types/events.js';
 import { writeJsonl } from './event-output.js';
-import type { NamedReviewStart, ReviewCapture } from '../types/review.js';
+import type { NamedReviewMetadata, NamedReviewStart, ReviewCapture } from '../types/review.js';
 import { captureDelta, carryLineRange } from './capture-delta.js';
 import { NamedReviewError, NamedReviewStore, type NamedReviewState } from './named-reviews.js';
+import { createPatch } from 'diff';
 import {
+  captureWorkingTree,
   capturedFileContent,
+  capturedFileSection,
+  replaceCapturedFile,
   getCaptureRepository,
   pathsWithoutContext,
   validateCapture,
@@ -78,6 +82,7 @@ import { startLocalControl } from './local-control.js';
 import { emptyReviewSummary, parseReviewSummaryInput } from './review-summary.js';
 import { GitDiffParser } from './git-diff.js';
 import { LanguageServer, registerLanguageServerRoutes } from './language-server.js';
+import { registerWorktreeFileRoutes } from './worktree-files.js';
 import { isLspPath } from '../utils/lspPath.js';
 import {
   parseAutoViewedPatternsBody,
@@ -394,14 +399,13 @@ export async function startServer(options: ServerOptions): Promise<{
     ? createHash('sha256').update(options.stdinDiff).digest('hex')
     : undefined;
   const parser = new GitDiffParser(repositoryPath);
-  // The language server reads the repository; a piped diff has none, and a server reachable
-  // from other hosts must not spawn processes on request.
-  const languageServer =
-    captureRepository &&
+  // The language server and the editor's saves act on the repository: a piped diff has none, and
+  // a server reachable from other hosts must not spawn processes or write files on request.
+  const repositoryTools =
+    captureRepository !== undefined &&
     !options.stdinDiff &&
-    ['127.0.0.1', '::1'].includes(listenHost(options.host))
-      ? new LanguageServer(repositoryPath)
-      : undefined;
+    ['127.0.0.1', '::1'].includes(listenHost(options.host));
+  const languageServer = repositoryTools ? new LanguageServer(repositoryPath) : undefined;
   const reviewContext: ReviewContext = {
     source: options.stdinDiff ? 'stdin' : 'git',
     ...(options.stdinDiff
@@ -604,6 +608,11 @@ export async function startServer(options: ServerOptions): Promise<{
     '/api/review-ops',
     express.json({ limit: '16mb' }),
     handleJsonBodyLimit('Review ops request exceeds the 16 MiB serialized JSON limit.'),
+  );
+  app.use(
+    '/api/worktree-file',
+    express.json({ limit: '16mb' }),
+    handleJsonBodyLimit('A saved file exceeds the 16 MiB serialized JSON limit.'),
   );
   // An editor request carries the whole buffer.
   app.use(
@@ -1217,6 +1226,7 @@ export async function startServer(options: ServerOptions): Promise<{
       ...(reviewedVersion ? { reviewedVersion } : {}),
       ignoreWhitespace,
       openInEditorAvailable: editorAvailable,
+      editable: isEditable(responseSelection),
       updateCheckDisabledBy,
       baseCommitish,
       targetCommitish,
@@ -1465,6 +1475,66 @@ export async function startServer(options: ServerOptions): Promise<{
       }
       if (typeof ref !== 'string') throw new Error('Expected a review or a ref');
       return (await parser.getBlobContent(path, ref)).toString('utf8');
+    },
+  });
+
+  /** Whether the browser may edit the files of `selection`: a working-tree diff. */
+  function isEditable(selection: DiffSelection): boolean {
+    if (!repositoryTools) return false;
+    if (selection.reviewName !== undefined)
+      return namedReviews.get(selection.reviewName)?.capture.source === 'worktree';
+    return selection.targetCommitish === '.' || selection.targetCommitish === 'working';
+  }
+
+  /** A capture of `path` from HEAD to the working tree, untracked or not. */
+  function captureFile(path: string) {
+    return captureWorkingTree({
+      cwd: repositoryPath,
+      pathspecs: [`:(literal)${path}`],
+      includeUntracked: true,
+    });
+  }
+
+  registerWorktreeFileRoutes(app, {
+    root: repositoryPath,
+    parsePath: parseRepositoryRelativePath,
+    canEdit: (request) =>
+      isEditable(getCommentSelectionFromQuery(request.query as Record<string, unknown>)),
+    // A named review can hold some of a file's changes, or the file can have changed since its
+    // capture; a save then puts the file's full changes in the review.
+    async describe(path, request) {
+      const selection = getCommentSelectionFromQuery(request.query as Record<string, unknown>);
+      if (selection.reviewName === undefined) return {};
+      const { capture } = namedReviews.get(selection.reviewName)!;
+      return {
+        captureDiffers:
+          capturedFileSection(capture, path) !== capturedFileSection(await captureFile(path), path),
+      };
+    },
+    // A named review takes the saved file's new changes in place of its old ones, unless HEAD
+    // moved since its capture: the agent then updates the review itself.
+    async onSaved({ path, before, after, request }) {
+      const selection = getCommentSelectionFromQuery(request.query as Record<string, unknown>);
+      let recapture: { capture?: NamedReviewMetadata; recaptureSkipped?: true } = {};
+      if (selection.reviewName !== undefined) {
+        const state = namedReviews.get(selection.reviewName)!;
+        const fresh = await captureFile(path);
+        if (fresh.baseCommit !== state.capture.baseCommit) recapture = { recaptureSkipped: true };
+        else {
+          const { review } = updateNamedCapture(
+            state.metadata.name,
+            state.metadata.version,
+            replaceCapturedFile(state.capture, path, fresh),
+          );
+          recapture = { capture: review.metadata };
+        }
+      }
+      conversation?.recordFileEdit(selection, {
+        file: path,
+        patch: createPatch(path, before, after, 'before', 'saved by the reviewer'),
+        ...recapture,
+      });
+      return recapture;
     },
   });
 

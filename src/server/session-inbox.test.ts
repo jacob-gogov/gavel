@@ -262,6 +262,40 @@ describe('SessionInbox', () => {
     expect(content).toContain('"review":"All tabs"');
   });
 
+  it('sends each saved edit with its patch and keeps an earlier verdict', async () => {
+    const selection = { baseCommitish: 'HEAD', targetCommitish: '.' };
+    inbox.setOwner('r1', owner);
+    inbox.handle({ ...approvalEvent('r1'), selection });
+    const edit = (patch: string) =>
+      ({
+        type: 'file.edited',
+        origin: 'user',
+        cursor: 's:2',
+        reviewId: 'r1',
+        selection,
+        file: 'src/a.ts',
+        patch,
+        timestamp: '2026-12-07T00:00:00.000Z',
+      }) as const;
+    inbox.handle(edit('first patch'));
+    inbox.handle({ ...edit('second patch'), recaptureSkipped: true });
+    await vi.advanceTimersByTimeAsync(INBOX_SETTLE_MS);
+    const content = send.mock.calls[0]![1];
+    const events = JSON.parse(content.slice(content.lastIndexOf('\n') + 1)) as {
+      type: string;
+      patch?: string;
+      instruction?: string;
+    }[];
+    expect(events.map((event) => event.type)).toEqual([
+      'review.approval',
+      'file.edited',
+      'file.edited',
+    ]);
+    expect(events[1]).toMatchObject({ patch: 'first patch', file: 'src/a.ts' });
+    expect(events[1]!.instruction).toContain('do not revert it');
+    expect(events[2]!.instruction).toContain('gavel review update');
+  });
+
   it('sends each event with only the fields an agent acts on', async () => {
     const capture = {
       name: 'one',

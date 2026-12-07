@@ -173,6 +173,16 @@ function agentEvent(event: ConversationStreamEvent): Record<string, unknown> {
         code: codeSnapshot?.content,
       };
     }
+    case 'file.edited':
+      return {
+        type: event.type,
+        ...review,
+        file: event.file,
+        patch: event.patch,
+        instruction: event.recaptureSkipped
+          ? `The reviewer edited ${event.file}. HEAD moved since the review's capture, so run gavel review update before you change this file. Keep the reviewer's change.`
+          : `The reviewer edited ${event.file} in the working tree. Read the patch and keep the reviewer's change; do not revert it.`,
+      };
     default:
       throw new Error(`gavel queued an event it does not send: ${event.type}`);
   }
@@ -325,18 +335,20 @@ export class SessionInbox {
       return;
     }
     const verdict = event.type === 'review.approval';
-    if (!verdict && event.type !== 'comment.created' && event.type !== 'comment.updated') return;
+    const comment = event.type === 'comment.created' || event.type === 'comment.updated';
+    // A saved edit goes like a comment, but every save stays queued: each carries its own patch.
+    if (!verdict && !comment && event.type !== 'file.edited') return;
     const owner = this.ownerOf(event.reviewId);
     if (!owner) return;
     const review = this.activity.get(event.reviewId) ?? { generation: 0, queue: [] };
     review.generation += 1;
-    const comment = verdict ? undefined : { threadId: event.threadId, messageId: event.messageId };
+    const identity = comment ? { threadId: event.threadId, messageId: event.messageId } : undefined;
     review.queue = review.queue.filter((queued) =>
-      comment
-        ? queued.threadId !== comment.threadId || queued.messageId !== comment.messageId
-        : queued.threadId !== undefined,
+      identity
+        ? queued.threadId !== identity.threadId || queued.messageId !== identity.messageId
+        : !verdict || queued.event.type !== 'review.approval',
     );
-    review.queue.push({ generation: review.generation, ...comment, event });
+    review.queue.push({ generation: review.generation, ...identity, event });
     this.activity.set(event.reviewId, review);
     this.options.onDeliveryChange?.();
     const now = Date.now();

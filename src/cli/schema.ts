@@ -568,6 +568,22 @@ const definitions: Record<string, Schema> = {
     description:
       'An agent withdrew a named review. Its tab, threads, and any verdict stay; it takes no new verdict.',
   },
+  FileEditedEvent: {
+    ...object(
+      {
+        ...streamFields,
+        type: { const: 'file.edited' },
+        origin: { const: 'user' },
+        file: nonblank,
+        patch: string,
+        capture: ref('NamedReviewMetadata'),
+        recaptureSkipped: { const: true },
+      },
+      [...Object.keys(streamFields), 'type', 'file', 'patch'],
+    ),
+    description:
+      "The reviewer saved a working-tree file from the browser editor. patch is a unified diff of the change. capture is the named review after the server recaptured the file; recaptureSkipped means HEAD moved since the capture, so run gavel review update before you change the file. Keep the reviewer's change.",
+  },
   ConversationEvent: {
     oneOf: [
       'CommentEvent',
@@ -580,6 +596,7 @@ const definitions: Record<string, Schema> = {
       'ReviewRenamedEvent',
       'ReviewDeletedEvent',
       'ReviewWithdrawnEvent',
+      'FileEditedEvent',
     ].map(ref),
   },
   ReviewPresence: object({

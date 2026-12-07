@@ -294,6 +294,24 @@ export class Conversation {
     return { ...withdrawal };
   }
 
+  /** Records that the reviewer saved `file` from the browser's editor. */
+  recordFileEdit(
+    selection: DiffSelection,
+    edit: { file: string; patch: string; capture?: NamedReviewMetadata; recaptureSkipped?: true },
+  ): void {
+    const review = this.getReview(selection);
+    this.sequence += 1;
+    this.emit({
+      type: 'file.edited',
+      origin: 'user',
+      cursor: this.cursor,
+      reviewId: review.id,
+      selection: { ...selection },
+      ...structuredClone(edit),
+      timestamp: new Date().toISOString(),
+    });
+  }
+
   getWithdrawal(selection: DiffSelection): ReviewWithdrawal | undefined {
     const withdrawal = this.reviews.get(getDiffSelectionKey(selection))?.withdrawal;
     return withdrawal && { ...withdrawal };

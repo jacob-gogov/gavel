@@ -210,7 +210,25 @@ interface ReviewWithdrawnEvent {
   timestamp: string;
 }
 
+/** The reviewer saved a working-tree file from the editor in the browser. */
+export interface FileEditedEvent {
+  type: 'file.edited';
+  origin: 'user';
+  cursor: string;
+  reviewId: string;
+  selection: DiffSelection;
+  file: string;
+  /** Unified diff of the reviewer's change: the saved content against the content before it. */
+  patch: string;
+  /** The named review's capture after the server recaptured the file. */
+  capture?: NamedReviewMetadata;
+  /** A named review the server could not recapture, because HEAD moved since its capture. */
+  recaptureSkipped?: true;
+  timestamp: string;
+}
+
 export type ConversationStreamEvent =
+  | FileEditedEvent
   | ReviewCaptureEvent
   | ReviewRenamedEvent
   | ReviewDeletedEvent

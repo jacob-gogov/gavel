@@ -34,7 +34,8 @@ function isActionable(event: ConversationStreamEvent): boolean {
     event.origin === 'user' &&
     (event.type === 'comment.created' ||
       event.type === 'comment.updated' ||
-      event.type === 'review.approval')
+      event.type === 'review.approval' ||
+      event.type === 'file.edited')
   );
 }
 
