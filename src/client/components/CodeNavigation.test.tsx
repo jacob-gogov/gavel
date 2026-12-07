@@ -1,4 +1,4 @@
-import { act, render } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import { HotkeysProvider } from 'react-hotkeys-hook';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -52,7 +52,11 @@ describe('CodeNavigation', () => {
 
   async function mount(definition: LspLocation) {
     apiFetch.mockImplementation(async (url: string) =>
-      url === '/api/lsp/status' ? json({ status: 'idle' }) : json([definition]),
+      url === '/api/lsp/status'
+        ? json({ status: 'idle' })
+        : url === '/api/lsp/hover'
+          ? json({ markdown: 'function greet(): void' })
+          : json([definition]),
     );
     const call = renderDiff();
     const onOpen = vi.fn();
@@ -90,5 +94,60 @@ describe('CodeNavigation', () => {
     const { call, onOpen } = await mount(definition);
     cmdClickOn(call, 2);
     await vi.waitFor(() => expect(onOpen).toHaveBeenCalledWith(definition));
+  });
+
+  describe('hover card', () => {
+    const DEFINITION = { path: 'greet.ts', line: 1, column: 16, endLine: 1, endColumn: 21 };
+    const pointAt = (element: Element) =>
+      element.dispatchEvent(
+        new MouseEvent('pointermove', { bubbles: true, clientX: 5, clientY: 5 }),
+      );
+    const wait = (ms: number) => act(async () => void (await vi.advanceTimersByTimeAsync(ms)));
+
+    async function showCard() {
+      const { call } = await mount(DEFINITION);
+      vi.useFakeTimers();
+      document.caretPositionFromPoint = () =>
+        ({ offsetNode: call, offset: 2 }) as unknown as CaretPosition;
+      pointAt(call.parentElement!);
+      await wait(300);
+      await wait(0);
+      expect(screen.getByText('function greet(): void')).toBeVisible();
+      return screen.getByRole('tooltip');
+    }
+    afterEach(() => vi.useRealTimers());
+
+    it('stays while the pointer crosses other text into it, and closes after the pointer leaves', async () => {
+      const card = await showCard();
+      pointAt(document.body);
+      await wait(200);
+      pointAt(card);
+      await wait(1000);
+      expect(screen.getByRole('tooltip')).toBe(card);
+
+      pointAt(document.body);
+      await wait(400);
+      expect(screen.queryByRole('tooltip')).toBeNull();
+    });
+
+    it('closes on Escape, and Escape goes no further', async () => {
+      await showCard();
+      const onKey = vi.fn();
+      document.addEventListener('keydown', onKey);
+      const escape = () =>
+        act(
+          () =>
+            void document.body.dispatchEvent(
+              new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }),
+            ),
+        );
+      escape();
+      expect(screen.queryByRole('tooltip')).toBeNull();
+      expect(onKey).not.toHaveBeenCalled();
+      // With no card, Escape reaches the page as before.
+      escape();
+      expect(onKey).toHaveBeenCalledTimes(1);
+      document.removeEventListener('keydown', onKey);
+    });
   });
 });

@@ -14,6 +14,9 @@ export interface CodeTarget {
 }
 
 const HOVER_DELAY_MS = 300;
+// How long the hover stays after the pointer leaves its identifier, so the pointer can cross the
+// gap, or other code, on its way into the hover card.
+export const LEAVE_DELAY_MS = 400;
 const IDENTIFIER = /[\p{L}\p{N}_$]/u;
 const HIGHLIGHT = 'gavel-code-link';
 /** Elements under the pointer that keep the hover open, such as the hover card. */
@@ -107,7 +110,7 @@ interface CodeNavigationHandlers {
   enabled: boolean;
   /** The pointer rested on an identifier. */
   onHover: (target: CodeTarget) => void;
-  /** The pointer left the identifier it rested on. */
+  /** The pointer left the identifier it rested on and the hover, or Escape closed the hover. */
   onLeave: () => void;
   onDefinition: (target: CodeTarget) => void;
   onReferences: (target: CodeTarget) => void;
@@ -124,8 +127,11 @@ export function useCodeNavigation(handlers: CodeNavigationHandlers) {
 
   useEffect(() => {
     if (!enabled) return;
+    // The identifier under the pointer, and the one whose hover is showing or loading.
     let target: CodeTarget | null = null;
+    let shown: CodeTarget | null = null;
     let timer: ReturnType<typeof setTimeout> | undefined;
+    let leaveTimer: ReturnType<typeof setTimeout> | undefined;
     let modifier = false;
 
     const underline = () => {
@@ -137,19 +143,46 @@ export function useCodeNavigation(handlers: CodeNavigationHandlers) {
       document.documentElement.toggleAttribute('data-code-link', show);
     };
 
+    const leave = () => {
+      clearTimeout(leaveTimer);
+      leaveTimer = undefined;
+      shown = null;
+      latest.current.onLeave();
+    };
+
     const setTarget = (next: CodeTarget | null) => {
       if (sameTarget(target, next)) return;
       clearTimeout(timer);
-      if (target) latest.current.onLeave();
       target = next;
       underline();
-      if (next) timer = setTimeout(() => latest.current.onHover(next), HOVER_DELAY_MS);
+      if (shown && sameTarget(shown, next)) {
+        // Back on the shown identifier before the hover closed.
+        clearTimeout(leaveTimer);
+        leaveTimer = undefined;
+        return;
+      }
+      if (shown && leaveTimer === undefined) leaveTimer = setTimeout(leave, LEAVE_DELAY_MS);
+      if (next) {
+        timer = setTimeout(() => {
+          clearTimeout(leaveTimer);
+          leaveTimer = undefined;
+          shown = next;
+          latest.current.onHover(next);
+        }, HOVER_DELAY_MS);
+      }
     };
 
     const onPointerMove = (event: PointerEvent) => {
       modifier = hasModifier(event);
       const element = event.target as Element;
-      if (element.closest(`[${KEEP_HOVER_ATTRIBUTE}]`)) return;
+      if (element.closest(`[${KEEP_HOVER_ATTRIBUTE}]`)) {
+        // On the hover card: it stays, and leaving it starts the delay again.
+        clearTimeout(timer);
+        clearTimeout(leaveTimer);
+        leaveTimer = undefined;
+        target = shown;
+        return;
+      }
       setTarget(codeTargetAt(element, event.clientX, event.clientY));
       underline();
     };
@@ -173,16 +206,28 @@ export function useCodeNavigation(handlers: CodeNavigationHandlers) {
       }
     };
 
+    // Escape closes an open hover and nothing else, so it is caught before any other listener.
+    const onEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || !shown) return;
+      event.stopPropagation();
+      clearTimeout(timer);
+      leave();
+    };
+
     document.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('keydown', onEscape, true);
     document.addEventListener('click', onClick, true);
     document.addEventListener('keydown', onKey);
     document.addEventListener('keyup', onKey);
     return () => {
       clearTimeout(timer);
+      clearTimeout(leaveTimer);
       modifier = false;
       target = null;
+      shown = null;
       underline();
       document.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('keydown', onEscape, true);
       document.removeEventListener('click', onClick, true);
       document.removeEventListener('keydown', onKey);
       document.removeEventListener('keyup', onKey);
